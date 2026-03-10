@@ -1,0 +1,2857 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local Database | 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+:root{
+  --bg:#f0f2f7;--surface:#fff;--surface2:#f7f8fb;--border:#e4e8f0;
+  --text:#0f172a;--text2:#64748b;--text3:#94a3b8;
+  --accent:#4f6ef7;--accent2:#10b981;--accent-glow:rgba(79,110,247,0.14);
+  --danger:#ef4444;--warn:#f59e0b;--success:#10b981;--info:#06b6d4;
+  --sidebar-w:258px;--detail-w:298px;--nav-h:62px;
+  --shadow:0 2px 16px rgba(15,23,42,.07);--shadow-lg:0 8px 40px rgba(15,23,42,.13);
+}
+[data-theme=dark]{
+  --bg:#0c0e14;--surface:#151923;--surface2:#1c2230;--border:#232d3f;
+  --text:#eef2fb;--text2:#8695b0;--text3:#3e4f68;
+  --accent:#5b7bff;--accent2:#10b981;--accent-glow:rgba(91,123,255,.18);
+  --shadow:0 2px 16px rgba(0,0,0,.4);--shadow-lg:0 8px 40px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;transition:background .3s,color .3s}
+h1,h2,h3,h4,h5{font-family:'Syne',sans-serif}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+
+/* LOADING */
+#loading-overlay{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);gap:16px}
+#loading-overlay .logo{width:72px;height:72px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 32px var(--accent-glow);animation:pulse 1.5s ease-in-out infinite}
+#loading-overlay .logo i{font-size:28px;color:#fff}
+#loading-overlay p{color:var(--text3);font-size:13px;font-weight:600}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+
+/* UPLOAD PROGRESS */
+#upload-progress-bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:9999;transition:width .3s ease;width:0%;display:none}
+#upload-progress-bar.show{display:block}
+
+/* AUTH */
+#auth-layer{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:var(--bg)}
+#auth-layer.show{display:flex}
+.auth-card{width:400px;padding:48px 40px;background:var(--surface);border:1px solid var(--border);border-radius:28px;box-shadow:var(--shadow-lg)}
+.auth-logo{width:72px;height:72px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 28px;box-shadow:0 8px 32px var(--accent-glow)}
+.auth-logo i{font-size:28px;color:#fff}
+.auth-card h1{font-size:26px;font-weight:800;text-align:center;margin-bottom:6px}
+.auth-card>p{color:var(--text2);text-align:center;font-size:14px;margin-bottom:32px}
+.inp{width:100%;padding:13px 16px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);font-family:'DM Sans';outline:none;transition:border .2s,box-shadow .2s;margin-bottom:12px}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-glow)}
+.inp::placeholder{color:var(--text3)}
+.btn-primary{width:100%;padding:13px;border:none;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:12px;font-family:'Syne';font-weight:700;font-size:15px;transition:opacity .2s,transform .15s;box-shadow:0 4px 18px var(--accent-glow)}
+.btn-primary:hover{opacity:.9}.btn-primary:active{transform:scale(.98)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed}
+.auth-switch{text-align:center;margin-top:16px;font-size:13px;color:var(--text3)}
+.auth-switch a{color:var(--accent);font-weight:700;cursor:pointer;text-decoration:none}
+.auth-switch a:hover{text-decoration:underline}
+.auth-err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:var(--danger);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;margin-bottom:12px;display:none}
+.auth-err.show{display:block}
+
+/* APP */
+#app-layer{display:none;height:100vh;flex-direction:column}
+#app-layer.show{display:flex}
+
+/* NAV */
+nav{height:var(--nav-h);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 22px;gap:14px;z-index:10;flex-shrink:0}
+.nav-brand{display:flex;align-items:center;gap:10px;width:var(--sidebar-w);flex-shrink:0;padding-right:14px}
+.nav-brand .logo{width:33px;height:33px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.nav-brand .logo i{color:#fff;font-size:13px}
+.nav-brand span{font-family:'Syne';font-weight:800;font-size:16px;letter-spacing:-.5px}
+.search-wrap{flex:1;max-width:460px;position:relative}
+.search-wrap i.si{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:13px}
+.search-wrap input{width:100%;padding:9px 13px 9px 36px;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;font-size:13.5px;color:var(--text);font-family:'DM Sans';outline:none;transition:border .2s,box-shadow .2s}
+.search-wrap input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.search-wrap input::placeholder{color:var(--text3)}
+.nav-r{display:flex;align-items:center;gap:9px;margin-left:auto}
+.icon-btn{width:35px;height:35px;border:none;background:var(--surface2);border-radius:10px;cursor:pointer;color:var(--text2);font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .2s;border:1px solid var(--border)}
+.icon-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.icon-btn.active-view{background:var(--accent);color:#fff;border-color:var(--accent)}
+.nav-sep{width:1px;height:20px;background:var(--border)}
+.nav-user{display:flex;align-items:center;gap:9px}
+.avatar{width:35px;height:35px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Syne';font-weight:800;font-size:14px;cursor:pointer;transition:opacity .2s}
+.avatar:hover{opacity:.85}
+.nav-username{font-weight:600;font-size:13.5px}
+.logout-btn{background:none;border:none;cursor:pointer;color:var(--danger);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;padding:0;font-family:'DM Sans'}
+
+/* BODY */
+.body-wrap{display:flex;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+aside{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 14px;flex-shrink:0;overflow-y:auto}
+.upload-btn{width:100%;padding:12px;border:none;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:12px;font-family:'Syne';font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;transition:opacity .2s,transform .15s;box-shadow:0 4px 16px var(--accent-glow)}
+.upload-btn:hover{opacity:.9}.upload-btn:active{transform:scale(.98)}
+.upload-btn:disabled{opacity:.6;cursor:not-allowed}
+.send-btn{width:100%;padding:12px;border:none;cursor:pointer;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:12px;font-family:'Syne';font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:18px;transition:opacity .2s,transform .15s;box-shadow:0 4px 16px rgba(16,185,129,.3)}
+.send-btn:hover{opacity:.9}.send-btn:active{transform:scale(.98)}
+.nav-sec{font-size:9.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.1px;padding:0 10px;margin-bottom:5px;margin-top:10px}
+.sb-btn{width:100%;display:flex;align-items:center;gap:10px;padding:9px 11px;border:none;background:none;cursor:pointer;color:var(--text2);border-radius:10px;font-family:'DM Sans';font-size:13px;font-weight:500;text-align:left;transition:all .15s;margin-bottom:2px}
+.sb-btn:hover{background:var(--surface2);color:var(--text)}
+.sb-btn.active{background:var(--accent-glow);color:var(--accent);font-weight:700}
+.sb-btn .ico{width:18px;font-size:12px;text-align:center;flex-shrink:0}
+.sb-btn .bdg{margin-left:auto;background:var(--surface2);border-radius:20px;padding:1px 7px;font-size:10px;font-weight:700;color:var(--text3)}
+.sb-btn.active .bdg{background:var(--accent);color:#fff}
+.sb-btn-rel{position:relative;width:100%}
+.inbox-badge{position:absolute;top:2px;right:6px;width:16px;height:16px;background:var(--danger);border-radius:50%;font-size:9px;font-weight:800;color:#fff;display:none;align-items:center;justify-content:center;border:2px solid var(--surface);z-index:2}
+.inbox-badge.show{display:flex}
+.tag-pill-sb{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:20px;font-size:10.5px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);margin:2px;transition:all .15s;background:none;font-family:'DM Sans';color:var(--text2)}
+.tag-pill-sb.active{color:#fff;border-color:transparent}
+.folder-sb{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;cursor:pointer;color:var(--text2);font-size:12.5px;font-weight:500;margin-bottom:2px;transition:all .15s;width:100%;border:none;background:none;text-align:left;font-family:'DM Sans'}
+.folder-sb:hover{background:var(--surface2);color:var(--text)}
+.folder-sb.active{background:var(--accent-glow);color:var(--accent);font-weight:700}
+.new-folder-btn{display:flex;align-items:center;gap:7px;padding:7px 11px;border-radius:9px;cursor:pointer;color:var(--text3);font-size:12px;font-weight:600;width:100%;border:1.5px dashed var(--border);background:none;font-family:'DM Sans';margin-top:4px;transition:all .2s}
+.new-folder-btn:hover{border-color:var(--accent);color:var(--accent)}
+.storage-box{margin-top:auto;padding:13px;background:var(--surface2);border-radius:13px;border:1px solid var(--border)}
+.storage-lbl{display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px}
+.storage-bg{width:100%;background:var(--border);height:5px;border-radius:10px;overflow:hidden;margin-bottom:7px}
+.storage-fill{background:linear-gradient(90deg,var(--accent),var(--accent2));height:100%;border-radius:10px;transition:width .7s cubic-bezier(.4,0,.2,1)}
+.storage-info{font-size:11.5px;color:var(--text2)}
+.storage-info strong{color:var(--text)}
+
+/* MAIN */
+main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.bulk-bar{display:none;align-items:center;gap:9px;padding:9px 22px;background:var(--accent);flex-shrink:0;animation:slideD .2s ease}
+.bulk-bar.show{display:flex}
+@keyframes slideD{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.bulk-info{color:#fff;font-size:13px;font-weight:700;flex:1}
+.blk-btn{padding:6px 13px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:'DM Sans';transition:all .15s;display:flex;align-items:center;gap:5px}
+.blk-btn.w{background:rgba(255,255,255,.2);color:#fff}.blk-btn.w:hover{background:rgba(255,255,255,.35)}
+.blk-btn.r{background:rgba(239,68,68,.75);color:#fff}.blk-btn.r:hover{background:#ef4444}
+.blk-btn.c{background:none;color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.3)}.blk-btn.c:hover{color:#fff;border-color:#fff}
+.main-toolbar{padding:18px 22px 0;display:flex;align-items:center;gap:9px;flex-shrink:0}
+.view-title{font-size:20px;font-weight:800;letter-spacing:-.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-count{padding:3px 11px;background:var(--accent-glow);color:var(--accent);font-size:11px;font-weight:700;border-radius:20px;white-space:nowrap}
+.sort-sel{padding:6px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text2);font-family:'DM Sans';cursor:pointer;outline:none}
+.view-tog{display:flex;gap:2px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);overflow:hidden;padding:2px}
+.vt-btn{border:none;background:none;cursor:pointer;color:var(--text3);padding:5px 8px;border-radius:6px;font-size:12px;transition:all .15s}
+.vt-btn.active{background:var(--accent);color:#fff}
+.breadcrumb{display:flex;align-items:center;gap:5px;padding:8px 22px 0;font-size:12.5px;color:var(--text3);font-weight:500;flex-shrink:0}
+.bc-item{cursor:pointer;color:var(--text2);transition:color .15s}
+.bc-item:hover{color:var(--accent)}
+.bc-item.cur{color:var(--text);font-weight:700;cursor:default}
+.bc-sep{font-size:9px;color:var(--text3)}
+
+/* CONTENT */
+#content-area{flex:1;overflow-y:auto;padding:12px 22px 28px}
+#content-area.drag-active{outline:3px dashed var(--accent);outline-offset:-12px;border-radius:14px}
+
+/* PINNED */
+.pinned-section{margin-bottom:18px}
+.pinned-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pinned-header span{font-size:10px;font-weight:800;color:var(--warn);text-transform:uppercase;letter-spacing:1px}
+.pinned-header::after{content:'';flex:1;height:1px;background:var(--border)}
+.pinned-row{display:flex;gap:10px;flex-wrap:wrap}
+.pinned-chip{display:flex;align-items:center;gap:9px;padding:8px 14px;background:var(--surface);border:1.5px solid var(--warn);border-radius:12px;cursor:pointer;transition:all .2s;animation:cardIn .2s ease both}
+.pinned-chip:hover{box-shadow:0 4px 18px rgba(245,158,11,.2);transform:translateY(-2px)}
+.pinned-chip .pi{font-size:15px;color:var(--warn)}
+.pinned-chip .pname{font-size:12px;font-weight:700;color:var(--text);max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinned-chip .punpin{width:17px;height:17px;border:none;background:none;cursor:pointer;color:var(--text3);font-size:9px;border-radius:4px;display:flex;align-items:center;justify-content:center;transition:all .15s;margin-left:2px}
+.pinned-chip .punpin:hover{background:var(--danger);color:#fff}
+
+/* FOLDERS */
+.folders-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.folder-card{display:flex;align-items:center;gap:11px;padding:11px 15px;background:var(--surface);border:1px solid var(--border);border-radius:13px;cursor:pointer;transition:all .2s;min-width:155px;position:relative}
+.folder-card:hover{border-color:var(--accent);box-shadow:0 4px 20px var(--accent-glow)}
+.folder-card .fi{font-size:19px;color:var(--warn)}
+.folder-card .fn{font-size:12.5px;font-weight:700;color:var(--text);flex:1}
+.folder-card .fc{font-size:10px;color:var(--text3)}
+.folder-card .delf{position:absolute;top:5px;right:5px;width:18px;height:18px;border:none;background:none;cursor:pointer;color:var(--text3);border-radius:5px;font-size:9px;display:none;align-items:center;justify-content:center;transition:all .15px}
+.folder-card:hover .delf{display:flex}
+.folder-card .delf:hover{background:var(--danger);color:#fff}
+
+/* FILE GRID */
+#file-grid.grid-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:11px}
+#file-grid.list-view{display:flex;flex-direction:column;gap:5px}
+.file-card{background:var(--surface);border:1.5px solid var(--border);border-radius:13px;cursor:pointer;overflow:hidden;transition:all .25s cubic-bezier(.4,0,.2,1);position:relative;animation:cardIn .2s ease both;contain:layout style}
+@keyframes cardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.grid-view .file-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);border-color:var(--accent)}
+.file-card.selected{border-color:var(--accent);background:var(--accent-glow)}
+.file-card.pinned-card{border-color:rgba(245,158,11,.4)}
+/* Yükleniyor animasyonu */
+.file-card.uploading{opacity:.7;pointer-events:none}
+.file-card.uploading::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));animation:uploadBar 1.5s ease-in-out infinite}
+@keyframes uploadBar{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.sel-chk{position:absolute;top:8px;left:8px;z-index:6;width:19px;height:19px;border-radius:6px;border:2px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;transition:all .15s;opacity:0}
+.file-card:hover .sel-chk,.select-mode .sel-chk{opacity:1}
+.file-card.selected .sel-chk{opacity:1;background:var(--accent);border-color:var(--accent)}
+.sel-chk i{display:none;font-size:9px;color:#fff}
+.file-card.selected .sel-chk i{display:block}
+.pin-ind{position:absolute;top:8px;right:8px;z-index:4;color:var(--warn);font-size:10px;opacity:0;transition:opacity .15s}
+.pinned-card .pin-ind{opacity:1}
+.hover-acts{position:absolute;top:8px;right:8px;display:flex;gap:3px;opacity:0;transition:opacity .2s,transform .2s;transform:translateY(3px);z-index:5}
+.file-card:hover .hover-acts{opacity:1;transform:translateY(0)}
+.file-card.selected .hover-acts{opacity:0!important}
+.pinned-card:hover .hover-acts{opacity:1!important}
+.ha{width:25px;height:25px;border:none;background:var(--surface);border-radius:7px;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;transition:all .15s;box-shadow:0 2px 8px rgba(0,0,0,.1);color:var(--text3)}
+.ha:hover{transform:scale(1.1)}
+.ha.fav:hover,.ha.fav-on{color:var(--warn)}.ha.fav:hover{background:rgba(245,158,11,.15)}
+.ha.del:hover{background:var(--danger);color:#fff}
+.ha.ren:hover{background:var(--accent);color:#fff}
+.ha.inf:hover{background:var(--success);color:#fff}
+.ha.pin:hover,.ha.pin-on{color:var(--warn)}.ha.pin:hover{background:rgba(245,158,11,.15)}
+.grid-view .file-thumb{height:98px;background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid var(--border)}
+.grid-view .file-thumb img{width:100%;height:100%;object-fit:cover}
+.grid-view .file-thumb i{font-size:28px;color:var(--text3)}
+.grid-view .file-info{padding:8px 10px}
+.grid-view .file-name{font-size:11.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.grid-view .file-meta{display:flex;justify-content:space-between;font-size:9px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px}
+.grid-view .file-tags{min-height:14px}
+.tag-pill{display:inline-flex;align-items:center;padding:2px 6px;border-radius:20px;font-size:8.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#fff;margin-right:2px}
+.list-view .file-card{border-radius:10px;padding:9px 12px;display:flex;align-items:center;gap:11px}
+.list-view .file-card:hover{background:var(--surface2);border-color:var(--accent);transform:none}
+.list-view .file-thumb{width:36px;height:36px;background:var(--surface2);border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;border:1px solid var(--border)}
+.list-view .file-thumb img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.list-view .file-thumb i{font-size:14px;color:var(--text3)}
+.list-view .file-info{flex:1;min-width:0}
+.list-view .file-name{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-view .file-meta{font-size:10.5px;color:var(--text3);display:flex;gap:11px;margin-top:2px;align-items:center}
+.list-view .hover-acts{position:static;opacity:1;transform:none;display:flex;gap:3px;flex-shrink:0}
+.list-view .sel-chk{position:static;opacity:1;flex-shrink:0;margin-right:2px}
+#empty-view{display:none;flex-direction:column;align-items:center;justify-content:center;padding:70px 0}
+#empty-view .ei{width:72px;height:72px;background:var(--surface);border:1.5px dashed var(--border);border-radius:20px;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:24px;margin-bottom:12px}
+#empty-view p{color:var(--text3);font-size:14px;font-weight:600}
+
+/* DETAIL PANEL */
+#detail-panel{width:var(--detail-w);background:var(--surface);border-left:1px solid var(--border);display:none;flex-direction:column;flex-shrink:0;animation:slideL .25s ease}
+#detail-panel.open{display:flex}
+@keyframes slideL{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.dp-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.dp-hdr h4{font-size:13.5px;font-weight:800}
+.dp-cls{width:26px;height:26px;border:none;background:var(--surface2);border-radius:7px;cursor:pointer;color:var(--text3);font-size:11px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.dp-cls:hover{background:var(--danger);color:#fff}
+.dp-thumb-wrap{padding:18px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.dp-thumb-wrap img{max-width:100%;max-height:140px;object-fit:contain;border-radius:10px;border:1px solid var(--border)}
+.dp-icon-big{width:76px;height:76px;background:var(--surface2);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--text3);border:1px solid var(--border)}
+.dp-body{flex:1;overflow-y:auto;padding:14px 16px}
+.dp-name{font-size:14px;font-weight:800;margin-bottom:3px;word-break:break-word;line-height:1.3}
+.dp-type-lbl{font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:14px}
+.dp-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:11.5px}
+.dp-row:last-of-type{border:none}
+.dp-row .lbl{color:var(--text3);font-weight:600}
+.dp-row .val{color:var(--text);font-weight:700;text-align:right}
+.dp-sec{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin:14px 0 8px}
+.dp-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.dp-tag-item{display:flex;align-items:center;gap:4px;padding:4px 9px;border-radius:20px;font-size:10.5px;font-weight:700;color:#fff}
+.dp-tag-item .rmtag{background:none;border:none;color:rgba(255,255,255,.65);cursor:pointer;font-size:9px;padding:0;line-height:1}
+.dp-tag-item .rmtag:hover{color:#fff}
+.tag-sel{width:100%;padding:7px 10px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;font-size:12px;color:var(--text);font-family:'DM Sans';outline:none;cursor:pointer}
+.dp-note{width:100%;margin-top:10px;padding:9px 11px;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;font-size:12px;color:var(--text);font-family:'DM Sans';resize:none;height:72px;outline:none;transition:border .2s}
+.dp-note:focus{border-color:var(--accent)}
+.dp-note::placeholder{color:var(--text3)}
+.dp-acts{padding:13px 16px;border-top:1px solid var(--border);display:flex;gap:7px}
+.dp-act{flex:1;padding:9px;border:none;border-radius:10px;cursor:pointer;font-family:'Syne';font-size:11.5px;font-weight:700;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:5px}
+.dp-act.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}.dp-act.primary:hover{opacity:.88}
+.dp-act.danger{background:rgba(239,68,68,.1);color:var(--danger)}.dp-act.danger:hover{background:var(--danger);color:#fff}
+.dp-act.warn{background:rgba(245,158,11,.1);color:var(--warn)}.dp-act.warn:hover{background:var(--warn);color:#fff}
+
+/* DASHBOARD */
+#dashboard{display:none;flex:1;overflow-y:auto;padding:22px}
+#dashboard.show{display:block}
+.dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 20px;transition:all .2s;animation:cardIn .3s ease both}
+.stat-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-2px)}
+.stat-card .sc-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:14px}
+.stat-card .sc-val{font-size:26px;font-weight:800;letter-spacing:-1px;margin-bottom:2px}
+.stat-card .sc-lbl{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px}
+.stat-card .sc-sub{font-size:11px;color:var(--text2);margin-top:4px}
+.dash-row{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;margin-bottom:20px}
+.dash-row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:20px}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;animation:cardIn .4s ease both}
+.chart-card h3{font-size:14px;font-weight:800;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.chart-card h3 span{font-size:10px;font-weight:600;color:var(--text3);background:var(--surface2);padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.bar-chart{display:flex;align-items:flex-end;gap:6px;height:120px}
+.bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.bar{width:100%;border-radius:6px 6px 0 0;transition:height .8s cubic-bezier(.4,0,.2,1);min-height:3px}
+.bar-lbl{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.3px}
+.bar-val{font-size:10px;font-weight:800;color:var(--text2)}
+.donut-wrap{display:flex;align-items:center;gap:20px}
+.donut-legend{display:flex;flex-direction:column;gap:7px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text2)}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.legend-pct{margin-left:auto;font-size:11px;font-weight:800;color:var(--text)}
+.activity-list{display:flex;flex-direction:column;gap:0}
+.act-item{display:flex;align-items:flex-start;gap:11px;padding:10px 0;border-bottom:1px solid var(--border)}
+.act-item:last-child{border:none}
+.act-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.act-body{flex:1;min-width:0}
+.act-title{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act-time{font-size:10.5px;color:var(--text3);font-weight:500}
+.top-file-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.top-file-row:last-child{border:none}
+.top-file-num{width:18px;font-size:11px;font-weight:800;color:var(--text3);text-align:center;flex-shrink:0}
+.top-file-icon{width:30px;height:30px;background:var(--surface2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text3);flex-shrink:0;border:1px solid var(--border)}
+.top-file-name{flex:1;font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-file-size{font-size:11px;font-weight:700;color:var(--text3);flex-shrink:0}
+.tag-bar-item{margin-bottom:10px}
+.tag-bar-header{display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px;font-weight:600}
+.tag-bar-bg{width:100%;background:var(--border);height:6px;border-radius:10px;overflow:hidden}
+.tag-bar-fill{height:100%;border-radius:10px;transition:width .9s cubic-bezier(.4,0,.2,1)}
+
+/* PREVIEW */
+#pv-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.88);backdrop-filter:blur(12px);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;opacity:0;transition:opacity .25s}
+#pv-modal.show{display:flex}
+#pv-modal.visible{opacity:1}
+.pv-close-row{position:absolute;top:18px;right:18px;display:flex;gap:7px}
+.pv-btn{width:42px;height:42px;background:rgba(255,255,255,.1);border:none;cursor:pointer;color:#fff;border-radius:11px;font-size:15px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.pv-btn:hover{background:var(--accent)}
+#pv-container{max-width:900px;width:100%;max-height:70vh;display:flex;align-items:center;justify-content:center}
+#pv-container img{max-width:100%;max-height:70vh;border-radius:12px;object-fit:contain}
+.pv-info{margin-top:22px;text-align:center;color:#fff}
+.pv-info h3{font-size:17px;font-weight:800;margin-bottom:3px}
+.pv-info p{color:rgba(255,255,255,.45);font-size:12.5px}
+
+/* MODALS */
+.modal-ov{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+.modal-ov.show{display:flex}
+.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:30px;width:370px;box-shadow:var(--shadow-lg);animation:popIn .2s ease}
+@keyframes popIn{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-box h3{font-size:17px;font-weight:800;margin-bottom:5px}
+.modal-box p{font-size:13px;color:var(--text2);margin-bottom:18px}
+.modal-acts{display:flex;gap:9px;margin-top:14px}
+.btn-sec{flex:1;padding:11px;border:1.5px solid var(--border);background:none;border-radius:10px;cursor:pointer;font-family:'DM Sans';font-size:13.5px;font-weight:600;color:var(--text2);transition:all .15s}
+.btn-sec:hover{border-color:var(--text2);color:var(--text)}
+.btn-acc{flex:1;padding:11px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;cursor:pointer;font-family:'Syne';font-size:13.5px;font-weight:700;color:#fff}
+.btn-acc:hover{opacity:.9}
+
+/* CTX */
+.ctx-menu{position:fixed;z-index:500;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:5px;box-shadow:var(--shadow-lg);min-width:170px;display:none;animation:fadeIn .1s ease}
+@keyframes fadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.ctx-item{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--text);transition:background .1s;border:none;background:none;width:100%;font-family:'DM Sans'}
+.ctx-item:hover{background:var(--surface2)}
+.ctx-item.danger{color:var(--danger)}.ctx-item.danger:hover{background:rgba(239,68,68,.1)}
+.ctx-item i{width:15px;text-align:center;font-size:11px;color:var(--text3)}
+.ctx-item.danger i{color:var(--danger)}
+.ctx-sep{height:1px;background:var(--border);margin:4px 0}
+
+/* UNDO TOAST */
+#undo-toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--surface);border:1px solid var(--border);border-radius:14px;font-size:13px;font-weight:600;color:var(--text);box-shadow:var(--shadow-lg);z-index:600;opacity:0;transition:all .3s;pointer-events:none;display:flex;align-items:stretch;overflow:hidden;min-width:300px}
+#undo-toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:all}
+.undo-left{display:flex;align-items:center;gap:9px;padding:12px 16px;flex:1}
+.undo-left i{color:var(--success);font-size:14px}
+.undo-progress{position:absolute;bottom:0;left:0;height:3px;background:var(--accent);border-radius:0 0 0 14px}
+.undo-btn{padding:0 18px;background:var(--accent);color:#fff;border:none;cursor:pointer;font-family:'Syne';font-size:12px;font-weight:800;transition:background .15s;display:flex;align-items:center;gap:6px}
+.undo-btn:hover{background:var(--accent2)}
+.folder-card.drag-over{border-color:var(--accent)!important;background:var(--accent-glow)!important;box-shadow:0 0 0 3px var(--accent-glow),var(--shadow-lg)!important;transform:scale(1.03)}
+.folder-card.drag-over .fi{color:var(--accent)!important}
+.file-card.dragging{opacity:.35;transform:scale(.97)}
+
+/* GALLERY */
+#gallery-modal{position:fixed;inset:0;z-index:350;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .3s}
+#gallery-modal.show{display:flex}
+#gallery-modal.visible{opacity:1}
+.gal-img-wrap{position:relative;flex:1;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:60px 80px;pointer-events:none}
+#gal-img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:auto;border-radius:8px;transition:opacity .2s,transform .2s;user-select:none}
+#gal-img.switching{opacity:0;transform:scale(.97)}
+.gal-arrow{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;background:rgba(255,255,255,.1);border:none;color:#fff;border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all .2s;z-index:10;pointer-events:auto}
+.gal-arrow:hover{background:var(--accent);transform:translateY(-50%) scale(1.1)}
+.gal-arrow.left{left:20px}
+.gal-arrow.right{right:20px}
+.gal-arrow:disabled{opacity:.2;cursor:default}
+.gal-arrow:disabled:hover{background:rgba(255,255,255,.1);transform:translateY(-50%) scale(1)}
+.gal-top{position:absolute;top:0;left:0;right:0;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);z-index:10;pointer-events:all}
+.gal-counter{color:rgba(255,255,255,.6);font-size:12px;font-weight:700;font-family:'DM Sans'}
+.gal-title{color:#fff;font-size:14px;font-weight:700;font-family:'Syne';flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 20px}
+.gal-top-btns{display:flex;gap:8px}
+.gal-btn{width:38px;height:38px;background:rgba(255,255,255,.1);border:none;cursor:pointer;color:#fff;border-radius:10px;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .2s;position:relative;z-index:11;pointer-events:all}
+.gal-btn:hover{background:var(--accent)}
+.gal-filmstrip{height:72px;background:rgba(0,0,0,.6);backdrop-filter:blur(10px);display:flex;align-items:center;gap:6px;padding:8px 16px;overflow-x:auto;flex-shrink:0;width:100%;position:relative;z-index:10;pointer-events:all}
+.gal-filmstrip::-webkit-scrollbar{height:3px}
+.gal-filmstrip::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:10px}
+.gal-thumb{width:50px;height:50px;flex-shrink:0;border-radius:7px;overflow:hidden;cursor:pointer;border:2px solid transparent;transition:all .18s;opacity:.55}
+.gal-thumb:hover{opacity:.85;transform:scale(1.06)}
+.gal-thumb.active{border-color:var(--accent);opacity:1;transform:scale(1.1)}
+.gal-thumb img{width:100%;height:100%;object-fit:cover}
+.gal-bottom{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);padding:6px 10px;border-radius:20px;z-index:10;pointer-events:all}
+.gal-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3);cursor:pointer;transition:all .2s;border:none;padding:0}
+.gal-dot.active{background:#fff;transform:scale(1.3)}
+
+/* KEYBOARD */
+#kb-overlay{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+#kb-overlay.show{display:flex}
+.kb-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px 32px;width:460px;box-shadow:var(--shadow-lg);animation:popIn .2s ease}
+.kb-box h3{font-size:17px;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kb-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+.kb-row:last-child{border:none}
+.kb-row .kb-desc{color:var(--text2);font-weight:500}
+.kb-keys{display:flex;gap:4px}
+.kb-key{padding:3px 8px;background:var(--surface2);border:1.5px solid var(--border);border-radius:6px;font-size:11px;font-weight:800;color:var(--text);font-family:'Syne'}
+
+/* PROFILE */
+#profile-modal{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+#profile-modal.show{display:flex}
+.profile-box{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:32px;width:420px;box-shadow:var(--shadow-lg);animation:popIn .2s ease}
+.profile-box h3{font-size:18px;font-weight:800;margin-bottom:24px;display:flex;align-items:center;gap:10px}
+.profile-avatar-row{display:flex;align-items:center;gap:16px;margin-bottom:24px;padding:16px;background:var(--surface2);border-radius:14px;border:1px solid var(--border)}
+.profile-avatar-big{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Syne';font-weight:800;font-size:22px;flex-shrink:0;transition:background .3s}
+.profile-avatar-info{flex:1}
+.profile-avatar-info .pau{font-size:14px;font-weight:700;color:var(--text)}
+.profile-avatar-info .pae{font-size:11px;color:var(--text3);margin-top:2px}
+.color-picker-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.color-dot{width:22px;height:22px;border-radius:7px;cursor:pointer;border:2.5px solid transparent;transition:all .15s;flex-shrink:0}
+.color-dot:hover{transform:scale(1.15)}
+.color-dot.active{border-color:var(--text);transform:scale(1.18)}
+.profile-section{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;margin-top:18px}
+.profile-inp{width:100%;padding:11px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;font-size:13.5px;color:var(--text);font-family:'DM Sans';outline:none;transition:border .2s,box-shadow .2s;margin-bottom:8px}
+.profile-inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.profile-inp::placeholder{color:var(--text3)}
+.profile-hint{font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5}
+.profile-actions{display:flex;gap:8px;margin-top:20px}
+.profile-save{flex:1;padding:11px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;cursor:pointer;font-family:'Syne';font-weight:700;font-size:13.5px;transition:opacity .15s}
+.profile-save:hover{opacity:.9}
+.profile-cancel{padding:11px 18px;border:1.5px solid var(--border);background:none;border-radius:10px;cursor:pointer;font-family:'DM Sans';font-size:13.5px;font-weight:600;color:var(--text2);transition:all .15s}
+.profile-cancel:hover{border-color:var(--text2);color:var(--text)}
+
+/* SEND MODAL */
+#send-modal{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center}
+#send-modal.show{display:flex}
+.send-box{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:32px;width:460px;box-shadow:var(--shadow-lg);animation:popIn .2s ease;max-height:90vh;overflow-y:auto}
+.send-box-header{display:flex;align-items:center;gap:12px;margin-bottom:24px}
+.send-icon{width:44px;height:44px;background:linear-gradient(135deg,#10b981,#34d399);border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:17px;color:#fff;flex-shrink:0;box-shadow:0 4px 14px rgba(16,185,129,.35)}
+.send-box-header h3{font-size:18px;font-weight:800;flex:1}
+.send-cls{width:28px;height:28px;border:none;background:var(--surface2);border-radius:8px;cursor:pointer;color:var(--text3);font-size:12px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.send-cls:hover{background:var(--danger);color:#fff}
+.send-sec-lbl{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.send-inp{width:100%;padding:11px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;font-size:13.5px;color:var(--text);font-family:'DM Sans';outline:none;transition:border .2s,box-shadow .2s;margin-bottom:4px}
+.send-inp:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+.send-inp::placeholder{color:var(--text3)}
+.send-hint{font-size:11px;color:var(--text3);margin-bottom:16px}
+.send-file-list{max-height:180px;overflow-y:auto;margin-bottom:16px;display:flex;flex-direction:column;gap:5px}
+.send-file-item{display:flex;align-items:center;gap:9px;padding:8px 11px;background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;cursor:pointer;transition:all .15s;font-size:12.5px;color:var(--text2)}
+.send-file-item:hover{border-color:#10b981;color:var(--text)}
+.send-file-item.selected{border-color:#10b981;background:rgba(16,185,129,.08);color:var(--text);font-weight:600}
+.send-file-item .sfi{font-size:13px;color:var(--text3);width:16px;text-align:center;flex-shrink:0}
+.send-file-item.selected .sfi{color:#10b981}
+.send-file-item .sfcheck{margin-left:auto;width:16px;height:16px;border-radius:5px;background:#10b981;display:none;align-items:center;justify-content:center;font-size:9px;color:#fff;flex-shrink:0}
+.send-file-item.selected .sfcheck{display:flex}
+.send-file-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.send-file-size{font-size:10px;color:var(--text3);flex-shrink:0}
+.send-empty-files{text-align:center;padding:18px;color:var(--text3);font-size:13px}
+.send-actions{display:flex;gap:9px;margin-top:4px}
+.send-cancel{flex:1;padding:11px;border:1.5px solid var(--border);background:none;border-radius:10px;cursor:pointer;font-family:'DM Sans';font-size:13.5px;font-weight:600;color:var(--text2);transition:all .15s}
+.send-cancel:hover{border-color:var(--text2);color:var(--text)}
+.send-submit{flex:2;padding:11px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:10px;cursor:pointer;font-family:'Syne';font-size:13.5px;font-weight:700;transition:opacity .15s;box-shadow:0 4px 14px rgba(16,185,129,.3);display:flex;align-items:center;justify-content:center;gap:7px}
+.send-submit:hover{opacity:.9}
+.send-submit:disabled{opacity:.5;cursor:not-allowed}
+.send-err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:var(--danger);border-radius:9px;padding:9px 13px;font-size:12.5px;font-weight:600;margin-bottom:12px;display:none}
+.send-err.show{display:block}
+.send-ok{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:#10b981;border-radius:9px;padding:9px 13px;font-size:12.5px;font-weight:600;margin-bottom:12px;display:none}
+.send-ok.show{display:block}
+
+/* INBOX MODAL */
+#inbox-modal{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center}
+#inbox-modal.show{display:flex}
+.inbox-box{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:32px;width:500px;max-height:80vh;box-shadow:var(--shadow-lg);animation:popIn .2s ease;display:flex;flex-direction:column}
+.inbox-box h3{font-size:18px;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.inbox-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.inbox-item{background:var(--surface2);border:1.5px solid var(--border);border-radius:13px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;transition:all .2s}
+.inbox-item.unread{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.05)}
+.inbox-item-icon{width:38px;height:38px;background:linear-gradient(135deg,#10b981,#34d399);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex-shrink:0}
+.inbox-item-body{flex:1;min-width:0}
+.inbox-item-from{font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px}
+.inbox-item-files{font-size:11.5px;color:var(--text2);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inbox-item-time{font-size:10px;color:var(--text3);font-weight:600}
+.inbox-item-acts{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.inbox-accept{padding:5px 12px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;font-family:'Syne';transition:opacity .15s;display:flex;align-items:center;gap:4px}
+.inbox-accept:hover{opacity:.85}
+.inbox-decline{padding:5px 12px;border:1.5px solid var(--border);background:none;color:var(--text3);border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;font-family:'DM Sans';transition:all .15s}
+.inbox-decline:hover{border-color:var(--danger);color:var(--danger)}
+.inbox-empty{text-align:center;padding:40px;color:var(--text3);font-size:13px}
+.inbox-close-row{display:flex;justify-content:flex-end;margin-top:16px;flex-shrink:0}
+
+/* SYNC */
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--success);display:inline-block;margin-left:4px;transition:background .3s;vertical-align:middle}
+.sync-dot.syncing{background:var(--warn);animation:blink .8s ease-in-out infinite}
+.sync-dot.error{background:var(--danger)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ═══════════════════════════════════════
+   MOBİL RESPONSIVE
+═══════════════════════════════════════ */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:49;backdrop-filter:blur(2px)}
+.sidebar-overlay.show{display:block}
+
+#mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;height:62px;background:var(--surface);border-top:1px solid var(--border);z-index:40;padding:0 8px;padding-bottom:env(safe-area-inset-bottom)}
+.mob-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 12px;border:none;background:none;cursor:pointer;color:var(--text3);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;font-family:'DM Sans';border-radius:12px;transition:all .2s;min-width:48px}
+.mob-btn i{font-size:17px}
+.mob-btn.active{color:var(--accent)}
+.mob-btn.upload-mob{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:16px;padding:10px 16px;box-shadow:0 4px 14px var(--accent-glow)}
+.mob-btn.upload-mob i{font-size:19px}
+
+#mobile-search-bar{display:none;position:fixed;top:0;left:0;right:0;z-index:55;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 14px;gap:10px;align-items:center}
+#mobile-search-bar.show{display:flex}
+#mobile-search-bar input{flex:1;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;font-size:14px;color:var(--text);font-family:'DM Sans';outline:none}
+#mobile-search-bar input:focus{border-color:var(--accent)}
+.msb-close{width:36px;height:36px;border:none;background:var(--surface2);border-radius:10px;cursor:pointer;color:var(--text2);font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+@media(max-width:768px){
+  body{overflow:hidden}
+  .auth-card{width:calc(100vw - 32px);padding:36px 24px;border-radius:24px}
+  nav{padding:0 14px;gap:8px}
+  .nav-brand{width:auto;padding-right:0}
+  .nav-brand span{font-size:15px}
+  .search-wrap{display:none}
+  #btn-dash{display:none}
+  .nav-sep{display:none}
+  .nav-username{display:none}
+  aside{position:fixed;left:-100%;top:0;bottom:0;z-index:50;width:280px;transition:left .3s cubic-bezier(.4,0,.2,1);border-right:1px solid var(--border);padding-bottom:80px;box-shadow:none}
+  aside.open{left:0;box-shadow:var(--shadow-lg)}
+  #detail-panel{position:fixed;inset:0;z-index:45;width:100%;animation:slideUp .25s ease}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  main{padding-bottom:62px}
+  #content-area{padding:10px 12px 80px}
+  #file-grid.grid-view{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+  .main-toolbar{padding:12px 12px 0;flex-wrap:wrap;gap:6px}
+  .view-title{font-size:17px}
+  .sort-sel{font-size:11px;padding:5px 7px}
+  .breadcrumb{padding:6px 12px 0}
+  .bulk-bar{padding:8px 12px;flex-wrap:wrap;gap:5px}
+  .blk-btn{padding:5px 9px;font-size:11px}
+  .modal-box,.profile-box,.send-box,.inbox-box,.kb-box{width:calc(100vw - 32px);border-radius:20px;padding:24px 20px;max-height:90vh;overflow-y:auto}
+  .gal-arrow{width:40px;height:40px;font-size:14px}
+  .gal-arrow.left{left:8px}
+  .gal-arrow.right{right:8px}
+  .gal-img-wrap{padding:50px 56px}
+  #undo-toast{min-width:calc(100vw - 32px);bottom:76px}
+  #mobile-nav{display:flex;align-items:center;justify-content:space-around}
+  .folders-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .folders-row::-webkit-scrollbar{height:0}
+  .folder-card{flex-shrink:0}
+  .pinned-row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .pinned-row::-webkit-scrollbar{height:0}
+  .pinned-chip{flex-shrink:0}
+  .grid-view .hover-acts{opacity:1;transform:translateY(0)}
+  .grid-view .file-thumb{height:88px}
+  .dash-grid{grid-template-columns:repeat(2,1fr)}
+  .dash-row,.dash-row2{grid-template-columns:1fr}
+}
+@media(max-width:400px){
+  #file-grid.grid-view{grid-template-columns:repeat(2,1fr)}
+  .auth-card{padding:28px 18px}
+  .dash-grid{grid-template-columns:1fr 1fr}
+}
+
+/* ═══════════════════════════════════════
+   YENİ ÖZELLİKLER CSS
+═══════════════════════════════════════ */
+
+/* GELİŞMİŞ FİLTRE PANELİ */
+#adv-filter-panel{position:fixed;top:var(--nav-h);right:0;width:300px;height:calc(100vh - var(--nav-h));background:var(--surface);border-left:1px solid var(--border);z-index:35;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);padding:20px 16px;overflow-y:auto;box-shadow:var(--shadow-lg)}
+#adv-filter-panel.open{transform:translateX(0)}
+#adv-filter-panel h4{font-size:15px;font-weight:800;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.af-section{margin-bottom:18px}
+.af-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.af-chips{display:flex;flex-wrap:wrap;gap:5px}
+.af-chip{padding:5px 11px;border:1.5px solid var(--border);border-radius:20px;background:none;cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);font-family:'DM Sans';transition:all .15s}
+.af-chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.af-range{display:flex;gap:8px;align-items:center}
+.af-range input{flex:1;padding:7px 10px;background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;font-size:12px;color:var(--text);font-family:'DM Sans';outline:none}
+.af-range input:focus{border-color:var(--accent)}
+.af-apply{width:100%;padding:10px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;cursor:pointer;font-family:'Syne';font-weight:700;font-size:13px;margin-top:8px}
+.af-reset{width:100%;padding:8px;border:1.5px solid var(--border);background:none;color:var(--text2);border-radius:10px;cursor:pointer;font-family:'DM Sans';font-weight:600;font-size:12px;margin-top:6px}
+.filter-active-badge{position:absolute;top:-4px;right:-4px;width:8px;height:8px;background:var(--danger);border-radius:50%;border:2px solid var(--surface)}
+
+/* ZIP TOAST */
+#zip-progress{position:fixed;bottom:26px;right:26px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow-lg);z-index:600;display:none;align-items:center;gap:12px;min-width:220px}
+#zip-progress.show{display:flex}
+#zip-progress i{color:var(--accent);font-size:18px}
+#zip-progress span{font-size:13px;font-weight:600;color:var(--text);flex:1}
+.zip-bar{position:absolute;bottom:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:0 0 14px 14px;transition:width .3s}
+
+/* RESİM DÜZENLEYİCİ */
+#editor-modal{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.85);backdrop-filter:blur(10px);display:none;flex-direction:column;align-items:center;justify-content:center}
+#editor-modal.show{display:flex}
+.editor-box{background:var(--surface);border-radius:20px;width:min(700px,96vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-lg)}
+.editor-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.editor-header h3{font-size:15px;font-weight:800;flex:1}
+.editor-tools{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ed-btn{padding:7px 13px;border:1.5px solid var(--border);background:none;border-radius:9px;cursor:pointer;font-size:12px;font-weight:700;color:var(--text2);font-family:'DM Sans';display:flex;align-items:center;gap:5px;transition:all .15s}
+.ed-btn:hover{border-color:var(--accent);color:var(--accent)}
+.ed-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.editor-canvas-wrap{flex:1;overflow:hidden;background:#1a1a2e;display:flex;align-items:center;justify-content:center;min-height:300px;position:relative}
+.editor-canvas-wrap img{max-width:100%;max-height:100%;display:block}
+.editor-sliders{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:16px;flex-wrap:wrap}
+.ed-slider-group{display:flex;flex-direction:column;gap:4px;flex:1;min-width:100px}
+.ed-slider-group label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase}
+.ed-slider-group input[type=range]{width:100%;accent-color:var(--accent)}
+.editor-footer{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+.ed-save{padding:9px 20px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;cursor:pointer;font-family:'Syne';font-weight:700;font-size:13px}
+.ed-cancel{padding:9px 16px;border:1.5px solid var(--border);background:none;color:var(--text2);border-radius:10px;cursor:pointer;font-family:'DM Sans';font-weight:600;font-size:13px}
+
+/* PUBLIC LİNK MODALİ */
+#publink-modal{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center}
+#publink-modal.show{display:flex}
+.publink-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px;width:min(440px,calc(100vw - 32px));box-shadow:var(--shadow-lg);animation:popIn .2s ease}
+.publink-box h3{font-size:16px;font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.publink-box p{font-size:12.5px;color:var(--text2);margin-bottom:18px}
+.publink-url{width:100%;padding:10px 13px;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;font-size:12px;color:var(--text);font-family:'DM Sans';outline:none;margin-bottom:10px;word-break:break-all}
+.publink-acts{display:flex;gap:8px}
+.pl-copy{flex:1;padding:10px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;cursor:pointer;font-family:'Syne';font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+.pl-close{padding:10px 16px;border:1.5px solid var(--border);background:none;color:var(--text2);border-radius:10px;cursor:pointer;font-family:'DM Sans';font-weight:600;font-size:13px}
+.publink-pwd{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.publink-pwd input{flex:1;padding:9px 12px;background:var(--surface2);border:1.5px solid var(--border);border-radius:9px;font-size:13px;color:var(--text);font-family:'DM Sans';outline:none}
+.publink-pwd input:focus{border-color:var(--accent)}
+.publink-toggle{font-size:12px;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:6px;margin-bottom:12px;cursor:pointer}
+.publink-toggle input{accent-color:var(--accent)}
+
+/* SON AÇILANLAR */
+.recent-section{margin-bottom:14px}
+.recent-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.recent-scroll::-webkit-scrollbar{height:0}
+.recent-chip{display:flex;align-items:center;gap:7px;padding:6px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;cursor:pointer;flex-shrink:0;transition:all .18s}
+.recent-chip:hover{border-color:var(--accent);box-shadow:0 2px 10px var(--accent-glow)}
+.recent-chip i{font-size:12px;color:var(--accent)}
+.recent-chip span{font-size:11.5px;font-weight:600;color:var(--text);max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* DİL SEÇİCİ */
+.lang-toggle{display:flex;gap:2px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:2px;overflow:hidden}
+.lang-btn{padding:4px 10px;border:none;background:none;cursor:pointer;font-size:11px;font-weight:700;color:var(--text3);border-radius:6px;font-family:'Syne';transition:all .15s}
+.lang-btn.active{background:var(--accent);color:#fff}
+
+@media(max-width:768px){
+  #adv-filter-panel{top:0;height:100vh;width:90vw}
+  .editor-box{width:100vw;height:100vh;border-radius:0;max-height:100vh}
+  #zip-progress{bottom:76px;right:12px;left:12px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-overlay">
+  <div class="logo"><i class="fa-solid fa-cloud-bolt"></i></div>
+  <p>Yükleniyor...</p>
+</div>
+
+<!-- UPLOAD PROGRESS BAR -->
+<div id="upload-progress-bar"></div>
+
+<!-- MOBİL SIDEBAR OVERLAY -->
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- MOBİL ARAMA BARI -->
+<div id="mobile-search-bar">
+  <input type="text" placeholder="Dosyalarda ara..." oninput="handleSearch(this.value)" id="mob-search-inp">
+  <button class="msb-close" onclick="closeMobileSearch()"><i class="fa-solid fa-xmark"></i></button>
+</div>
+
+<!-- MOBİL ALT NAV -->
+<div id="mobile-nav">
+  <button class="mob-btn active" id="mob-btn-all" onclick="mobilNav('all')"><i class="fa-solid fa-layer-group"></i>Dosyalar</button>
+  <button class="mob-btn" id="mob-btn-image" onclick="mobilNav('image')"><i class="fa-solid fa-image"></i>Foto</button>
+  <button class="mob-btn upload-mob" onclick="document.getElementById('file-upload').click()"><i class="fa-solid fa-cloud-arrow-up"></i></button>
+  <button class="mob-btn" id="mob-btn-fav" onclick="mobilNav('favorite')"><i class="fa-solid fa-star"></i>Favori</button>
+  <button class="mob-btn" id="mob-btn-menu" onclick="openSidebar()"><i class="fa-solid fa-bars"></i>Menü</button>
+</div>
+
+<!-- AUTH -->
+<div id="auth-layer">
+  <div class="auth-card">
+    <div class="auth-logo"><i class="fa-solid fa-cloud-bolt"></i></div>
+    <h1>Local Database</h1>
+    <p id="auth-subtitle">Kişisel bulut depolama alanınıza giriş yapın</p>
+    <div class="auth-err" id="auth-err"></div>
+    <input class="inp" type="email" id="login-user" placeholder="E-posta adresi" onkeydown="if(event.key==='Enter')doLogin()">
+    <input class="inp" type="password" id="login-pass" placeholder="Şifre" onkeydown="if(event.key==='Enter')doLogin()">
+    <div style="text-align:right;margin:-6px 0 12px"><a onclick="openForgotPassword()" style="font-size:12px;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:none">Şifremi Unuttum</a></div>
+    <button class="btn-primary" id="auth-btn" onclick="doLogin()"><i class="fa-solid fa-arrow-right-to-bracket"></i>&nbsp; Giriş Yap</button>
+    <div class="auth-switch" id="auth-switch-row">Hesabın yok mu? <a onclick="switchToRegister()">Kayıt ol</a></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-layer">
+  <nav>
+    <div class="nav-brand"><div class="logo"><i class="fa-solid fa-cloud-bolt"></i></div><span>Local Database</span></div>
+    <div class="search-wrap"><i class="fa-solid fa-magnifying-glass si"></i><input type="text" placeholder="Dosyalarda ara..." oninput="handleSearch(this.value)"></div>
+    <div class="nav-r">
+      <!-- Mobil arama butonu (sadece mobilde görünür) -->
+      <button class="icon-btn" id="btn-search-mob" onclick="openMobileSearch()" title="Ara" style="display:none"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button class="icon-btn" onclick="openKb()" title="Klavye kısayolları (?)"><i class="fa-solid fa-keyboard"></i></button>
+      <button class="icon-btn" id="btn-dash" onclick="toggleDashboard()" title="İstatistikler"><i class="fa-solid fa-chart-pie"></i></button>
+      <button class="icon-btn" onclick="toggleTheme()" id="theme-btn" title="Tema"><i class="fa-solid fa-moon"></i></button>
+      <div class="nav-sep"></div>
+      <div class="nav-user">
+        <div>
+          <div class="nav-username" id="user-name">Kullanıcı <span class="sync-dot" id="sync-dot" title="Bulut senkronize"></span></div>
+          <button class="logout-btn" onclick="doLogout()">Çıkış</button>
+        </div>
+        <div class="avatar" id="avatar-char" onclick="openProfile()" title="Profil ayarları">U</div>
+      </div>
+    </div>
+  </nav>
+  <div class="body-wrap">
+    <aside>
+      <button class="upload-btn" id="upload-btn-main" onclick="document.getElementById('file-upload').click()"><i class="fa-solid fa-cloud-arrow-up"></i> Dosya Yükle</button>
+      <input type="file" id="file-upload" multiple onchange="handleFiles(this.files)" style="display:none">
+      <button class="send-btn" onclick="openSendModal()"><i class="fa-solid fa-paper-plane"></i> Gönder</button>
+      <div class="nav-sec">Görünüm</div>
+      <button class="sb-btn active" id="btn-all" onclick="setFilter('all')"><i class="fa-solid fa-layer-group ico"></i>Tüm Dosyalar<span class="bdg" id="cnt-all">0</span></button>
+      <button class="sb-btn" id="btn-pinned" onclick="setFilter('pinned')"><i class="fa-solid fa-thumbtack ico"></i>Sabitlenmiş<span class="bdg" id="cnt-pinned">0</span></button>
+      <button class="sb-btn" id="btn-image" onclick="setFilter('image')"><i class="fa-solid fa-image ico"></i>Fotoğraflar<span class="bdg" id="cnt-image">0</span></button>
+      <button class="sb-btn" id="btn-favorite" onclick="setFilter('favorite')"><i class="fa-solid fa-star ico"></i>Favoriler<span class="bdg" id="cnt-fav">0</span></button>
+      <button class="sb-btn" id="btn-trash" onclick="setFilter('trash')"><i class="fa-solid fa-trash ico"></i>Çöp Kutusu<span class="bdg" id="cnt-trash">0</span></button>
+      <div class="sb-btn-rel">
+        <button class="sb-btn" id="btn-inbox" onclick="openInboxModal()" style="width:100%"><i class="fa-solid fa-inbox ico"></i>Gelen Kutusu<span class="bdg" id="cnt-inbox">0</span></button>
+        <span class="inbox-badge" id="inbox-badge">0</span>
+      </div>
+      <div class="nav-sec">Etiketler</div>
+      <div id="tag-filter-list" style="padding:0 4px;display:flex;flex-wrap:wrap;gap:2px"></div>
+      <div class="nav-sec" style="margin-top:12px">Klasörler</div>
+      <div id="folder-list"></div>
+      <button class="new-folder-btn" onclick="openNewFolderModal()"><i class="fa-solid fa-plus"></i>Yeni Klasör</button>
+      <div class="storage-box" style="margin-top:14px">
+        <div class="storage-lbl"><span>Depolama</span><span id="storage-perc">0%</span></div>
+        <div class="storage-bg"><div class="storage-fill" id="storage-bar" style="width:0%"></div></div>
+        <div class="storage-info"><strong id="storage-val">0 MB</strong> / 20 GB</div>
+      </div>
+    </aside>
+    <main>
+      <div class="bulk-bar" id="bulk-bar">
+        <span class="bulk-info" id="bulk-info">0 dosya seçildi</span>
+        <button class="blk-btn w" onclick="bulkPin()"><i class="fa-solid fa-thumbtack"></i>Sabitle</button>
+        <button class="blk-btn w" onclick="bulkFav()"><i class="fa-solid fa-star"></i>Favori</button>
+        <button class="blk-btn w" onclick="bulkMove()"><i class="fa-solid fa-folder-arrow-down"></i>Taşı</button>
+        <button class="blk-btn w" onclick="bulkZipDownload()"><i class="fa-solid fa-file-zipper"></i>ZIP</button>
+        <button class="blk-btn r" onclick="bulkTrash()"><i class="fa-solid fa-trash"></i>Çöpe At</button>
+        <button class="blk-btn c" onclick="clearSelection()"><i class="fa-solid fa-xmark"></i>İptal</button>
+      </div>
+      <div class="main-toolbar" id="main-toolbar">
+        <h2 class="view-title" id="view-title">Tüm Dosyalar</h2>
+        <span class="file-count" id="file-count">0 dosya</span>
+        <div class="nav-sep"></div>
+        <select class="sort-sel" onchange="handleSort(this.value)">
+          <option value="date-desc">En Yeni</option><option value="date-asc">En Eski</option>
+          <option value="name-asc">A → Z</option><option value="name-desc">Z → A</option>
+          <option value="size-desc">Büyük → Küçük</option><option value="size-asc">Küçük → Büyük</option>
+        </select>
+        <button class="icon-btn" onclick="toggleAdvFilter()" id="btn-adv-filter" title="Gelişmiş Filtre" style="position:relative">
+          <i class="fa-solid fa-sliders"></i>
+          <span class="filter-active-badge" id="filter-active-badge" style="display:none"></span>
+        </button>
+        <div class="view-tog">
+          <button class="vt-btn active" id="vt-grid" onclick="setView('grid')"><i class="fa-solid fa-grip"></i></button>
+          <button class="vt-btn" id="vt-list" onclick="setView('list')"><i class="fa-solid fa-list"></i></button>
+        </div>
+      </div>
+      <div class="breadcrumb" id="breadcrumb"><span class="bc-item cur">Ana Dizin</span></div>
+      <div id="content-area">
+        <div class="recent-section" id="recent-section" style="display:none">
+          <div class="pinned-header"><i class="fa-solid fa-clock-rotate-left" style="color:var(--accent);font-size:11px"></i><span id="lbl-recent">Son Açılanlar</span></div>
+          <div class="recent-scroll" id="recent-scroll"></div>
+        </div>
+        <div class="pinned-section" id="pinned-section" style="display:none">
+          <div class="pinned-header"><i class="fa-solid fa-thumbtack" style="color:var(--warn);font-size:11px"></i><span>Sabitlenmiş</span></div>
+          <div class="pinned-row" id="pinned-row"></div>
+        </div>
+        <div class="folders-row" id="folder-row"></div>
+        <div id="file-grid" class="grid-view"></div>
+        <div id="empty-view"><div class="ei"><i class="fa-solid fa-folder-open"></i></div><p>Burası henüz boş</p></div>
+      </div>
+      <div id="dashboard">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+          <h2 style="font-size:20px;font-weight:800;flex:1">İstatistikler</h2>
+          <button onclick="toggleDashboard()" style="padding:7px 14px;border:1.5px solid var(--border);background:none;border-radius:9px;cursor:pointer;font-family:'DM Sans';font-size:12px;font-weight:700;color:var(--text2)"><i class="fa-solid fa-xmark"></i> Kapat</button>
+        </div>
+        <div class="dash-grid" id="dash-stats"></div>
+        <div class="dash-row">
+          <div class="chart-card"><h3>Haftalık Yükleme <span>Son 7 Gün</span></h3><div class="bar-chart" id="weekly-bars"></div></div>
+          <div class="chart-card"><h3>Dosya Türleri <span>Dağılım</span></h3><div class="donut-wrap"><canvas id="donut-canvas" width="130" height="130"></canvas><div class="donut-legend" id="donut-legend"></div></div></div>
+        </div>
+        <div class="dash-row2">
+          <div class="chart-card"><h3>En Büyük Dosyalar <span>Top 5</span></h3><div id="top-files-list"></div></div>
+          <div class="chart-card"><h3>Etiket Dağılımı <span>Kullanım</span></h3><div id="tag-breakdown"></div></div>
+          <div class="chart-card"><h3>Son Aktivite <span>Geçmiş</span></h3><div class="activity-list" id="activity-list"></div></div>
+        </div>
+      </div>
+    </main>
+    <div id="detail-panel">
+      <div class="dp-hdr"><h4>Dosya Detayı</h4><button class="dp-cls" onclick="closeDetail()"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="dp-thumb-wrap" id="dp-thumb"></div>
+      <div class="dp-body">
+        <div class="dp-name" id="dp-name"></div>
+        <div class="dp-type-lbl" id="dp-type"></div>
+        <div class="dp-row"><span class="lbl">Boyut</span><span class="val" id="dp-size"></span></div>
+        <div class="dp-row"><span class="lbl">Tarih</span><span class="val" id="dp-date"></span></div>
+        <div class="dp-row"><span class="lbl">Tür</span><span class="val" id="dp-mime"></span></div>
+        <div class="dp-row"><span class="lbl">Favori</span><span class="val" id="dp-fav"></span></div>
+        <div class="dp-row"><span class="lbl">Sabitli</span><span class="val" id="dp-pin"></span></div>
+        <div class="dp-row"><span class="lbl">Klasör</span><span class="val" id="dp-folder"></span></div>
+        <div class="dp-sec">Etiketler</div>
+        <div class="dp-tags" id="dp-tags"></div>
+        <select class="tag-sel" onchange="addTagFromDetail(this)">
+          <option value="">+ Etiket ekle...</option>
+          <option value="work">İş</option><option value="personal">Kişisel</option>
+          <option value="important">Önemli</option><option value="design">Tasarım</option><option value="archive">Arşiv</option>
+        </select>
+        <div class="dp-sec">Not</div>
+        <textarea class="dp-note" id="dp-note" placeholder="Bu dosyaya bir not ekleyin..." oninput="saveNote(this.value)"></textarea>
+      </div>
+      <div class="dp-acts">
+        <button class="dp-act warn" id="dp-pin-btn"><i class="fa-solid fa-thumbtack"></i></button>
+        <button class="dp-act" id="dp-copy-link-btn" onclick="copyFileLink(detailFileId)" title="Linki Kopyala" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text2)"><i class="fa-solid fa-copy"></i></button>
+        <button class="dp-act" id="dp-edit-btn" onclick="openEditor(detailFileId)" title="Düzenle" style="background:var(--surface2);border:1.5px solid var(--border);color:var(--text2);display:none"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
+        <button class="dp-act primary" id="dp-dl-btn"><i class="fa-solid fa-download"></i> İndir</button>
+        <button class="dp-act danger" id="dp-del-btn"><i class="fa-solid fa-trash"></i> Sil</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PREVIEW -->
+<div id="pv-modal">
+  <div class="pv-close-row">
+    <a id="pv-download" href="#" download class="pv-btn"><i class="fa-solid fa-download"></i></a>
+    <button class="pv-btn" onclick="closePreview()"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div id="pv-container"></div>
+  <div class="pv-info"><h3 id="pv-name"></h3><p id="pv-info-text"></p></div>
+</div>
+
+<!-- RENAME -->
+<div class="modal-ov" id="rename-modal">
+  <div class="modal-box"><h3>Yeniden Adlandır</h3><p>Yeni bir isim girin</p>
+    <input class="inp" type="text" id="rename-inp" style="margin-bottom:0" onkeydown="if(event.key==='Enter')confirmRename()">
+    <div class="modal-acts"><button class="btn-sec" onclick="closeRenameModal()">İptal</button><button class="btn-acc" onclick="confirmRename()">Kaydet</button></div>
+  </div>
+</div>
+
+<!-- FOLDER -->
+<div class="modal-ov" id="folder-modal">
+  <div class="modal-box"><h3>Yeni Klasör</h3><p>Klasör için bir isim belirleyin</p>
+    <input class="inp" type="text" id="folder-name-inp" placeholder="Klasör adı" style="margin-bottom:0" onkeydown="if(event.key==='Enter')confirmNewFolder()">
+    <div class="modal-acts"><button class="btn-sec" onclick="closeFolderModal()">İptal</button><button class="btn-acc" onclick="confirmNewFolder()">Oluştur</button></div>
+  </div>
+</div>
+
+<!-- MOVE -->
+<div class="modal-ov" id="move-modal">
+  <div class="modal-box"><h3>Klasöre Taşı</h3><p>Hedef klasörü seçin</p>
+    <div id="move-folder-list" style="max-height:200px;overflow-y:auto;margin-bottom:0"></div>
+    <div class="modal-acts"><button class="btn-sec" onclick="closeMoveModal()">İptal</button></div>
+  </div>
+</div>
+
+<!-- CTX -->
+<div class="ctx-menu" id="ctx-menu">
+  <button class="ctx-item" id="ctx-open"><i class="fa-solid fa-eye"></i>Önizle</button>
+  <button class="ctx-item" id="ctx-detail"><i class="fa-solid fa-circle-info"></i>Detaylar</button>
+  <button class="ctx-item" id="ctx-rename"><i class="fa-solid fa-pen"></i>Yeniden Adlandır</button>
+  <button class="ctx-item" id="ctx-pin"><i class="fa-solid fa-thumbtack"></i>Sabitle</button>
+  <button class="ctx-item" id="ctx-fav"><i class="fa-regular fa-star"></i>Favorilere Ekle</button>
+  <button class="ctx-item" id="ctx-move"><i class="fa-solid fa-folder-arrow-down"></i>Klasöre Taşı</button>
+  <button class="ctx-item" id="ctx-copy-link"><i class="fa-solid fa-copy"></i>Linki Kopyala</button>
+  <button class="ctx-item" id="ctx-publink"><i class="fa-solid fa-link"></i>Herkese Açık Link</button>
+  <button class="ctx-item" id="ctx-edit-img" style="display:none"><i class="fa-solid fa-wand-magic-sparkles"></i>Resmi Düzenle</button>
+  <div class="ctx-sep"></div>
+  <button class="ctx-item danger" id="ctx-delete"><i class="fa-solid fa-trash"></i>Çöpe At</button>
+</div>
+
+<!-- UNDO TOAST -->
+<div id="undo-toast">
+  <div class="undo-left"><i class="fa-solid fa-check-circle"></i><span id="undo-msg">İşlem gerçekleştirildi</span></div>
+  <button class="undo-btn" onclick="doUndo()"><i class="fa-solid fa-rotate-left"></i>GERİ AL</button>
+  <div class="undo-progress" id="undo-progress" style="width:100%"></div>
+</div>
+
+<!-- SEND MODAL -->
+<div id="send-modal">
+  <div class="send-box">
+    <div class="send-box-header">
+      <div class="send-icon"><i class="fa-solid fa-paper-plane"></i></div>
+      <h3>Dosya Gönder</h3>
+      <button class="send-cls" onclick="closeSendModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="send-err" id="send-err"></div>
+    <div class="send-ok" id="send-ok"></div>
+    <div class="send-sec-lbl">Alıcı E-posta Adresi</div>
+    <input class="send-inp" type="email" id="send-to" placeholder="ornek@email.com">
+    <div class="send-hint">Alıcının Local Database hesabı olması gerekir.</div>
+    <div class="send-sec-lbl">Gönderilecek Dosyalar</div>
+    <div class="send-file-list" id="send-file-list"></div>
+    <div class="send-actions">
+      <button class="send-cancel" onclick="closeSendModal()">İptal</button>
+      <button class="send-submit" id="send-submit-btn" onclick="doSendFiles()"><i class="fa-solid fa-paper-plane"></i> Gönder</button>
+    </div>
+  </div>
+</div>
+
+<!-- INBOX MODAL -->
+<div id="inbox-modal">
+  <div class="inbox-box">
+    <h3><i class="fa-solid fa-inbox" style="color:#10b981"></i> Gelen Kutusu</h3>
+    <div class="inbox-list" id="inbox-list"></div>
+    <div class="inbox-close-row">
+      <button onclick="closeInboxModal()" style="padding:9px 20px;border:1.5px solid var(--border);background:none;border-radius:10px;cursor:pointer;font-family:'DM Sans';font-size:13px;font-weight:600;color:var(--text2)">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<div id="gallery-modal">
+  <div class="gal-top">
+    <span class="gal-counter" id="gal-counter">1 / 1</span>
+    <span class="gal-title" id="gal-title">Dosya Adı</span>
+    <div class="gal-top-btns">
+      <button class="gal-btn" id="gal-fav-btn" title="Favori"><i class="fa-regular fa-star"></i></button>
+      <a class="gal-btn" id="gal-dl" href="#" download title="İndir"><i class="fa-solid fa-download"></i></a>
+      <button class="gal-btn" onclick="closeGallery()" title="Kapat"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+  <div class="gal-img-wrap">
+    <button class="gal-arrow left" id="gal-prev" onclick="galStep(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+    <img id="gal-img" src="" alt="">
+    <button class="gal-arrow right" id="gal-next" onclick="galStep(1)"><i class="fa-solid fa-chevron-right"></i></button>
+  </div>
+  <div class="gal-bottom" id="gal-dots"></div>
+  <div class="gal-filmstrip" id="gal-filmstrip"></div>
+</div>
+
+<!-- KEYBOARD -->
+<div id="kb-overlay">
+  <div class="kb-box">
+    <h3><i class="fa-solid fa-keyboard" style="color:var(--accent)"></i> Klavye Kısayolları</h3>
+    <div class="kb-row"><span class="kb-desc">Tüm dosyaları seç</span><div class="kb-keys"><span class="kb-key">Ctrl</span><span class="kb-key">A</span></div></div>
+    <div class="kb-row"><span class="kb-desc">İşlemi geri al</span><div class="kb-keys"><span class="kb-key">Ctrl</span><span class="kb-key">Z</span></div></div>
+    <div class="kb-row"><span class="kb-desc">Dosya arama odağı</span><div class="kb-keys"><span class="kb-key">/</span></div></div>
+    <div class="kb-row"><span class="kb-desc">Seçili dosyayı sil</span><div class="kb-keys"><span class="kb-key">Del</span></div></div>
+    <div class="kb-row"><span class="kb-desc">Seçili dosyayı yeniden adlandır</span><div class="kb-keys"><span class="kb-key">F2</span></div></div>
+    <div class="kb-row"><span class="kb-desc">Galeri: sonraki / önceki</span><div class="kb-keys"><span class="kb-key">→</span><span class="kb-key">←</span></div></div>
+    <div class="kb-row"><span class="kb-desc">Modalı kapat / seçimi iptal</span><div class="kb-keys"><span class="kb-key">Esc</span></div></div>
+    <div class="kb-row"><span class="kb-desc">Bu ekranı aç</span><div class="kb-keys"><span class="kb-key">?</span></div></div>
+    <div style="margin-top:16px;text-align:right"><button onclick="closeKb()" style="padding:9px 20px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:10px;cursor:pointer;font-family:'Syne';font-weight:700;font-size:13px">Tamam</button></div>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div id="profile-modal">
+  <div class="profile-box">
+    <h3><i class="fa-solid fa-user-circle" style="color:var(--accent)"></i> Profil Ayarları</h3>
+    <div class="profile-avatar-row">
+      <div class="profile-avatar-big" id="profile-avatar-preview">U</div>
+      <div class="profile-avatar-info">
+        <div class="pau" id="profile-current-name">Kullanıcı</div>
+        <div class="pae">Avatar rengi</div>
+        <div class="color-picker-row" id="color-picker-row"></div>
+      </div>
+    </div>
+    <div class="profile-section">Görünen Ad</div>
+    <input class="profile-inp" type="text" id="profile-username-inp" placeholder="Görünen adınız">
+    <div class="profile-hint" id="profile-hint"></div>
+    <!-- Dil seçimi -->
+    <div class="profile-section" style="margin-top:14px">Dil / Language</div>
+    <div class="lang-toggle" style="margin-bottom:8px">
+      <button class="lang-btn active" id="lang-tr" onclick="setLang('tr')">🇹🇷 TR</button>
+      <button class="lang-btn" id="lang-en" onclick="setLang('en')">🇬🇧 EN</button>
+    </div>
+    <div class="profile-actions">
+      <button class="profile-cancel" onclick="closeProfile()" id="lbl-cancel">İptal</button>
+      <button class="profile-save" onclick="saveProfile()"><i class="fa-solid fa-check"></i> <span id="lbl-save">Kaydet</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- GELİŞMİŞ FİLTRE PANELİ -->
+<div id="adv-filter-panel">
+  <h4><i class="fa-solid fa-sliders" style="color:var(--accent)"></i> <span id="lbl-adv-filter">Gelişmiş Filtre</span>
+    <button onclick="closeAdvFilter()" style="border:none;background:none;cursor:pointer;color:var(--text3);font-size:16px;margin-left:auto"><i class="fa-solid fa-xmark"></i></button>
+  </h4>
+  <div class="af-section">
+    <div class="af-label" id="lbl-af-type">Dosya Türü</div>
+    <div class="af-chips" id="af-type-chips">
+      <button class="af-chip active" data-type="all" onclick="afToggleType('all')">Tümü</button>
+      <button class="af-chip" data-type="image" onclick="afToggleType('image')">🖼 Görsel</button>
+      <button class="af-chip" data-type="pdf" onclick="afToggleType('pdf')">📄 PDF</button>
+      <button class="af-chip" data-type="video" onclick="afToggleType('video')">🎬 Video</button>
+      <button class="af-chip" data-type="audio" onclick="afToggleType('audio')">🎵 Ses</button>
+      <button class="af-chip" data-type="doc" onclick="afToggleType('doc')">📝 Belge</button>
+    </div>
+  </div>
+  <div class="af-section">
+    <div class="af-label" id="lbl-af-date">Tarih Aralığı</div>
+    <div class="af-range">
+      <input type="date" id="af-date-from" placeholder="Başlangıç">
+      <span style="color:var(--text3);font-size:12px">—</span>
+      <input type="date" id="af-date-to" placeholder="Bitiş">
+    </div>
+  </div>
+  <div class="af-section">
+    <div class="af-label" id="lbl-af-size">Boyut Aralığı (MB)</div>
+    <div class="af-range">
+      <input type="number" id="af-size-min" placeholder="Min" min="0" step="0.1">
+      <span style="color:var(--text3);font-size:12px">—</span>
+      <input type="number" id="af-size-max" placeholder="Maks" min="0" step="0.1">
+    </div>
+  </div>
+  <button class="af-apply" onclick="applyAdvFilter()" id="lbl-af-apply">Filtreyi Uygula</button>
+  <button class="af-reset" onclick="resetAdvFilter()" id="lbl-af-reset">Sıfırla</button>
+</div>
+
+<!-- RESİM DÜZENLEYİCİ -->
+<div id="editor-modal">
+  <div class="editor-box">
+    <div class="editor-header">
+      <h3><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent)"></i> <span id="lbl-editor-title">Resim Düzenle</span></h3>
+      <button class="ed-cancel" onclick="closeEditor()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="editor-tools">
+      <button class="ed-btn" onclick="edRotate(-90)" title="Sola Döndür"><i class="fa-solid fa-rotate-left"></i></button>
+      <button class="ed-btn" onclick="edRotate(90)" title="Sağa Döndür"><i class="fa-solid fa-rotate-right"></i></button>
+      <button class="ed-btn" onclick="edFlip('h')" title="Yatay Çevir"><i class="fa-solid fa-left-right"></i></button>
+      <button class="ed-btn" onclick="edFlip('v')" title="Dikey Çevir"><i class="fa-solid fa-up-down"></i></button>
+      <div style="width:1px;height:24px;background:var(--border);margin:0 2px"></div>
+      <button class="ed-btn" id="btn-crop-toggle" onclick="edToggleCrop()"><i class="fa-solid fa-crop"></i> Kırp</button>
+      <button class="ed-btn" id="btn-crop-apply" onclick="edApplyCrop()" style="display:none;background:var(--success);color:#fff;border-color:var(--success)"><i class="fa-solid fa-check"></i> Uygula</button>
+    </div>
+    <div class="editor-canvas-wrap" id="editor-canvas-wrap">
+      <img id="editor-img" src="" alt="edit">
+    </div>
+    <div class="editor-sliders">
+      <div class="ed-slider-group">
+        <label>Parlaklık</label>
+        <input type="range" id="sl-brightness" min="0" max="200" value="100" oninput="applyFilters()">
+      </div>
+      <div class="ed-slider-group">
+        <label>Kontrast</label>
+        <input type="range" id="sl-contrast" min="0" max="200" value="100" oninput="applyFilters()">
+      </div>
+      <div class="ed-slider-group">
+        <label>Doygunluk</label>
+        <input type="range" id="sl-saturate" min="0" max="200" value="100" oninput="applyFilters()">
+      </div>
+      <div class="ed-slider-group">
+        <label>Bulanıklık</label>
+        <input type="range" id="sl-blur" min="0" max="20" value="0" step="0.5" oninput="applyFilters()">
+      </div>
+    </div>
+    <div class="editor-footer">
+      <button class="ed-cancel" onclick="edReset()" id="lbl-ed-reset">Sıfırla</button>
+      <button class="ed-cancel" onclick="closeEditor()">İptal</button>
+      <button class="ed-save" onclick="edSaveAndDownload()"><i class="fa-solid fa-download"></i> İndir</button>
+    </div>
+  </div>
+</div>
+
+<!-- PUBLIC LİNK MODALİ -->
+<div id="publink-modal">
+  <div class="publink-box">
+    <h3><i class="fa-solid fa-link" style="color:var(--accent)"></i> <span id="lbl-publink-title">Herkese Açık Link</span></h3>
+    <p id="lbl-publink-desc">Bu dosyayı aşağıdaki link ile herkesle paylaşabilirsiniz.</p>
+    <label class="publink-toggle">
+      <input type="checkbox" id="publink-pwd-toggle" onchange="togglePubPwd()">
+      <span id="lbl-publink-pwd-enable">Şifre koruması ekle</span>
+    </label>
+    <div class="publink-pwd" id="publink-pwd-row" style="display:none">
+      <input type="text" id="publink-pwd-inp" placeholder="Şifre belirleyin...">
+    </div>
+    <textarea class="publink-url" id="publink-url-text" rows="2" readonly onclick="this.select()"></textarea>
+    <div class="publink-acts">
+      <button class="pl-close" onclick="closePubLink()">Kapat</button>
+      <button class="pl-copy" onclick="copyPubLink()"><i class="fa-solid fa-copy"></i> <span id="lbl-copy-link">Linki Kopyala</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ZIP İNDİRME PROGRESS -->
+<div id="zip-progress">
+  <i class="fa-solid fa-file-zipper"></i>
+  <span id="zip-msg">ZIP hazırlanıyor...</span>
+  <div class="zip-bar" id="zip-bar" style="width:0%"></div>
+</div>
+
+<!-- FORGOT PASSWORD -->
+<div id="forgot-modal" style="display:none;position:fixed;inset:0;z-index:300;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(8px)">
+  <div class="auth-card" style="width:min(400px,calc(100vw - 32px))">
+    <div class="auth-logo"><i class="fa-solid fa-lock-open"></i></div>
+    <h1 style="font-size:22px">Şifre Sıfırla</h1>
+    <p style="margin-bottom:20px">E-posta adresinizi girin, sıfırlama bağlantısı gönderelim.</p>
+    <div class="auth-err" id="forgot-err"></div>
+    <div id="forgot-ok" style="display:none;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:var(--success);border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;margin-bottom:12px">
+      <i class="fa-solid fa-check-circle"></i> Sıfırlama maili gönderildi! Spam klasörünü de kontrol edin.
+    </div>
+    <input class="inp" type="email" id="forgot-email" placeholder="E-posta adresi" onkeydown="if(event.key==='Enter')doForgotPassword()">
+    <button class="btn-primary" id="forgot-btn" onclick="doForgotPassword()"><i class="fa-solid fa-paper-plane"></i>&nbsp; Mail Gönder</button>
+    <div class="auth-switch" style="margin-top:12px"><a onclick="closeForgotPassword()">← Giriş ekranına dön</a></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     FIREBASE SDK
+═══════════════════════════════════════════════════ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, deleteDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+// ─── YENİ: Firebase Storage import ───
+// ─── Cloudinary config (Firebase Storage yerine) ───
+const CLOUDINARY_CLOUD = 'drnfxm6lg';
+const CLOUDINARY_PRESET = 'localdatabase';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBv7OjhxPwOq_svk1E3gpo8tzZpmMbL4P4",
+  authDomain: "claud-disk.firebaseapp.com",
+  projectId: "claud-disk",
+  storageBucket: "claud-disk.firebasestorage.app",
+  messagingSenderId: "226767634008",
+  appId: "1:226767634008:web:1f9c29856c4e764e99142d"
+};
+
+const app      = initializeApp(firebaseConfig);
+const auth     = getAuth(app);
+const db_fire  = getFirestore(app);
+
+// ── SYNC INDICATOR ──
+function setSyncState(state) {
+  const dot = document.getElementById('sync-dot');
+  if (!dot) return;
+  dot.className = 'sync-dot' + (state==='syncing'?' syncing':state==='error'?' error':'');
+  dot.title = state==='ok'?'Bulut senkronize':state==='syncing'?'Senkronize ediliyor...':'Senkronizasyon hatası';
+}
+
+function hideLoading() { document.getElementById('loading-overlay').style.display='none'; }
+function showAuth()    { document.getElementById('auth-layer').classList.add('show'); hideLoading(); }
+
+// ─────────────────────────────────────────────────
+//  Cloudinary'ye dosya yükle (Firebase Storage yerine)
+//  Ücretsiz, kart gerektirmiyor, CORS sorunu yok.
+//  Dosya → Cloudinary CDN'e gider
+//  downloadURL → Firestore metadata'ya kaydedilir
+// ─────────────────────────────────────────────────
+window._uploadFileToStorage = async function(file, uid, onProgress) {
+  const fileId = 'f_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', CLOUDINARY_PRESET);
+  // Kullanıcıya özel klasör (public_id içinde uid)
+  formData.append('public_id', `localdatabase/${uid}/${fileId}`);
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+
+    // Yükleme ilerlemesi
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable && onProgress) {
+        onProgress(Math.round((e.loaded / e.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        const res = JSON.parse(xhr.responseText);
+        resolve({
+          fileId,
+          downloadURL:  res.secure_url,
+          storagePath:  res.public_id,  // Cloudinary public_id (silme için)
+        });
+      } else {
+        reject(new Error('Cloudinary yükleme hatası: ' + xhr.statusText));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Ağ hatası'));
+
+    const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/auto/upload`;
+    xhr.open('POST', url);
+    xhr.send(formData);
+  });
+};
+
+// ─── Cloudinary'den sil (Admin API gerektirir — şimdilik sessiz geç) ───
+// Not: Unsigned preset ile silme işlemi backend gerektiriyor.
+// Dosya Cloudinary'de kalır ama kullanıcı arayüzünden kaldırılır.
+window._deleteFileFromStorage = async function(storagePath) {
+  // Ücretsiz planda client-side silme için signed request gerekiyor.
+  // Şimdilik sadece Firestore kaydını siliyoruz.
+  console.log('Cloudinary silme (backend gerekli):', storagePath);
+};
+
+// ── AUTH ──
+window.doLogin = async function() {
+  const email = document.getElementById('login-user').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  if (!email || !pass) { showAuthErr('E-posta ve şifre gerekli.'); return; }
+  const btn = document.getElementById('auth-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Giriş yapılıyor...';
+  document.getElementById('auth-err').classList.remove('show');
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i>&nbsp; Giriş Yap';
+    showAuthErr(getAuthErrMsg(e.code));
+  }
+};
+
+window.doRegister = async function() {
+  const email = document.getElementById('login-user').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const btn   = document.getElementById('auth-btn');
+  if (!email || !pass) { showAuthErr('E-posta ve şifre gerekli.'); return; }
+  if (pass.length < 6) { showAuthErr('Şifre en az 6 karakter olmalı.'); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Kayıt olunuyor...';
+  try {
+    await createUserWithEmailAndPassword(auth, email, pass);
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-user-plus"></i>&nbsp; Kayıt Ol';
+    showAuthErr(getAuthErrMsg(e.code));
+  }
+};
+
+window.doLogout = async function() { await signOut(auth); };
+
+window.switchToRegister = function() {
+  document.getElementById('auth-subtitle').textContent = 'Yeni hesap oluşturun';
+  document.getElementById('auth-btn').innerHTML = '<i class="fa-solid fa-user-plus"></i>&nbsp; Kayıt Ol';
+  document.getElementById('auth-btn').onclick = doRegister;
+  document.getElementById('auth-switch-row').innerHTML = 'Zaten hesabın var mı? <a onclick="switchToLogin()">Giriş yap</a>';
+  document.getElementById('auth-err').classList.remove('show');
+};
+
+window.switchToLogin = function() {
+  document.getElementById('auth-subtitle').textContent = 'Kişisel bulut depolama alanınıza giriş yapın';
+  document.getElementById('auth-btn').innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i>&nbsp; Giriş Yap';
+  document.getElementById('auth-btn').onclick = doLogin;
+  document.getElementById('auth-switch-row').innerHTML = 'Hesabın yok mu? <a onclick="switchToRegister()">Kayıt ol</a>';
+  document.getElementById('auth-err').classList.remove('show');
+};
+
+function showAuthErr(msg) { const el=document.getElementById('auth-err'); el.textContent=msg; el.classList.add('show'); }
+
+// ── ŞİFRE SIFIRLAMA ──
+window.openForgotPassword = function() {
+  document.getElementById('forgot-email').value = document.getElementById('login-user').value || '';
+  document.getElementById('forgot-err').classList.remove('show');
+  document.getElementById('forgot-ok').style.display = 'none';
+  document.getElementById('forgot-modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('forgot-email').focus(), 100);
+};
+window.closeForgotPassword = function() {
+  document.getElementById('forgot-modal').style.display = 'none';
+};
+window.doForgotPassword = async function() {
+  const email = document.getElementById('forgot-email').value.trim();
+  const errEl = document.getElementById('forgot-err');
+  const okEl  = document.getElementById('forgot-ok');
+  const btn   = document.getElementById('forgot-btn');
+  errEl.classList.remove('show');
+  okEl.style.display = 'none';
+  if(!email) { errEl.textContent = 'E-posta adresi girin.'; errEl.classList.add('show'); return; }
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>&nbsp; Gönderiliyor...';
+  try {
+    await sendPasswordResetEmail(auth, email);
+    okEl.style.display = 'block';
+    btn.innerHTML = '<i class="fa-solid fa-check"></i>&nbsp; Gönderildi';
+    setTimeout(() => { btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-paper-plane"></i>&nbsp; Mail Gönder'; }, 4000);
+  } catch(e) {
+    btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>&nbsp; Mail Gönder';
+    const msgs = { 'auth/user-not-found':'Bu e-posta ile kayıtlı hesap bulunamadı.', 'auth/invalid-email':'Geçersiz e-posta adresi.' };
+    errEl.textContent = msgs[e.code] || 'Bir hata oluştu: ' + e.message;
+    errEl.classList.add('show');
+  }
+};
+
+function getAuthErrMsg(code) {
+  const msgs = {
+    'auth/user-not-found':      'Bu e-posta ile kayıtlı hesap bulunamadı.',
+    'auth/wrong-password':      'Şifre yanlış.',
+    'auth/invalid-email':       'Geçersiz e-posta adresi.',
+    'auth/email-already-in-use':'Bu e-posta zaten kullanımda.',
+    'auth/weak-password':       'Şifre çok zayıf.',
+    'auth/invalid-credential':  'E-posta veya şifre hatalı.',
+    'auth/too-many-requests':   'Çok fazla deneme. Lütfen bekleyin.',
+  };
+  return msgs[code] || 'Bir hata oluştu: ' + code;
+}
+
+// ── FIRESTORE HELPERS ──
+function userDoc(path) { return doc(db_fire, 'users', auth.currentUser.uid, ...path.split('/')); }
+
+// ─────────────────────────────────────────────────
+//  YENİ: Metadata kaydet (data/thumb alanları YOK — URL'ler var)
+//  Firestore'a artık sadece küçük metadata gidiyor.
+// ─────────────────────────────────────────────────
+window._firestoreSave = async function(db_local, folders_local, activityLog_local) {
+  if (!auth.currentUser) return;
+  setSyncState('syncing');
+  try {
+    // Firestore'a kaydederken binary data'yı ÇIKAR, sadece URL'i sakla
+    const safeFiles = db_local.map(f => {
+      const { data, thumb, ...meta } = f;
+      return meta; // data ve thumb alanları Firestore'a gönderilmiyor
+    });
+    await setDoc(userDoc('data/files'),    { files: JSON.stringify(safeFiles),                         ts: Date.now() });
+    await setDoc(userDoc('data/folders'),  { folders: JSON.stringify(folders_local),                   ts: Date.now() });
+    await setDoc(userDoc('data/activity'), { log: JSON.stringify(activityLog_local.slice(-50)),         ts: Date.now() });
+    setSyncState('ok');
+  } catch(e) {
+    console.error('Firestore save error:', e);
+    setSyncState('error');
+  }
+};
+
+// ── DATA LOAD ──
+async function loadUserData() {
+  if (!auth.currentUser) return { db: [], folders: [], activityLog: [] };
+  try {
+    const [filesSnap, foldersSnap, actSnap] = await Promise.all([
+      getDoc(userDoc('data/files')),
+      getDoc(userDoc('data/folders')),
+      getDoc(userDoc('data/activity')),
+    ]);
+    return {
+      db:          filesSnap.exists()   ? JSON.parse(filesSnap.data().files)     : [],
+      folders:     foldersSnap.exists() ? JSON.parse(foldersSnap.data().folders) : [],
+      activityLog: actSnap.exists()     ? JSON.parse(actSnap.data().log)         : [],
+    };
+  } catch(e) {
+    console.error('Load error:', e);
+    return { db: [], folders: [], activityLog: [] };
+  }
+}
+
+// ── PROFILE ──
+async function loadProfile() {
+  if (!auth.currentUser) return null;
+  try { const snap = await getDoc(userDoc('data/profile')); return snap.exists() ? snap.data() : null; }
+  catch(e) { return null; }
+}
+
+window._firestoreSaveProfile = async function(profile) {
+  if (!auth.currentUser) return;
+  try { await setDoc(userDoc('data/profile'), profile); } catch(e) { console.error(e); }
+};
+
+// ─────────────────────────────────────────────────
+//  DOSYA GÖNDERME — URL tabanlı (artık binary data yok)
+// ─────────────────────────────────────────────────
+window._sendFiles = async function(toEmail, fileIds) {
+  if (!auth.currentUser) return { ok: false, msg: 'Giriş yapılmamış.' };
+  const fromEmail = auth.currentUser.email;
+  if (toEmail.toLowerCase() === fromEmail.toLowerCase())
+    return { ok: false, msg: 'Kendinize dosya gönderemezsiniz.' };
+
+  try {
+    const regSnap = await getDoc(doc(db_fire, 'registry', toEmail));
+    if (!regSnap.exists())
+      return { ok: false, msg: `"${toEmail}" adresiyle kayıtlı bir Local Database hesabı bulunamadı.` };
+
+    const files   = window._getDbFiles ? window._getDbFiles() : [];
+    const toSend  = files.filter(f => fileIds.includes(f.id) && !f.deleted);
+    if (toSend.length === 0) return { ok: false, msg: 'Gönderilecek dosya seçilmedi.' };
+
+    const transferId = 'tr_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+    const toUid      = regSnap.data().uid;
+
+    // Artık URL'ler gönderiliyor — boyut sınırı yok
+    const transferData = {
+      id: transferId,
+      fromEmail,
+      fromName:   window._getUserDisplayName ? window._getUserDisplayName() : fromEmail,
+      toEmail,
+      files: toSend.map(f => ({
+        id:          f.id,
+        name:        f.name,
+        size:        f.size,
+        type:        f.type,
+        downloadURL: f.downloadURL || null,
+        storagePath: f.storagePath || null,
+      })),
+      ts:     Date.now(),
+      status: 'pending'
+    };
+
+    await setDoc(doc(db_fire, 'users', toUid, 'inbox', transferId), transferData);
+    return { ok: true, msg: `${toSend.length} dosya "${toEmail}" adresine gönderildi!` };
+  } catch(e) {
+    console.error('Send error:', e);
+    if (e.code === 'permission-denied')
+      return { ok: false, msg: 'İzin hatası. Firestore kurallarını kontrol edin.' };
+    return { ok: false, msg: 'Gönderim hatası: ' + e.message };
+  }
+};
+
+// ── INBOX ──
+let _inboxUnsub = null;
+window._listenInbox = function(onUpdate) {
+  if (!auth.currentUser) return;
+  if (_inboxUnsub) _inboxUnsub();
+  const inboxCol = collection(db_fire, 'users', auth.currentUser.uid, 'inbox');
+  _inboxUnsub = onSnapshot(inboxCol, snap => {
+    const items = snap.docs.map(d => d.data()).filter(x => x.status === 'pending');
+    onUpdate(items);
+  }, err => console.error('Inbox listener error:', err));
+};
+
+window._acceptTransfer = async function(transferId, files) {
+  if (!auth.currentUser) return;
+  await setDoc(doc(db_fire, 'users', auth.currentUser.uid, 'inbox', transferId), { status: 'accepted' }, { merge: true });
+  if (window._addIncomingFiles) window._addIncomingFiles(files);
+};
+
+window._declineTransfer = async function(transferId) {
+  if (!auth.currentUser) return;
+  await setDoc(doc(db_fire, 'users', auth.currentUser.uid, 'inbox', transferId), { status: 'declined' }, { merge: true });
+};
+
+// ── AUTH STATE ──
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    document.querySelector('#loading-overlay p').textContent = 'Veriler yükleniyor...';
+    document.getElementById('auth-layer').classList.remove('show');
+
+    try {
+      await setDoc(doc(db_fire, 'registry', user.email), { email: user.email, uid: user.uid, ts: Date.now() });
+    } catch(e) { console.warn('Registry write failed:', e); }
+
+    const { db: loadedDb, folders: loadedFolders, activityLog: loadedActivity } = await loadUserData();
+    const profile = await loadProfile();
+
+    window._initApp(user, loadedDb, loadedFolders, loadedActivity, profile);
+    hideLoading();
+
+    window._listenInbox(items => { if (window._onInboxUpdate) window._onInboxUpdate(items); });
+  } else {
+    if (_inboxUnsub) { _inboxUnsub(); _inboxUnsub = null; }
+    document.getElementById('app-layer').classList.remove('show');
+    showAuth();
+  }
+});
+</script>
+
+<!-- ═══════════════════════════════════════════════════
+     APP LOGIC
+═══════════════════════════════════════════════════ -->
+<script>
+// ── STATE ──
+let db=[],folders=[],activityLog=[];
+let currentFilter='all',currentFolder=null,currentUser=null,currentUserEmail=null;
+let searchQuery='',sortMode='date-desc',viewMode='grid';
+let renameTargetId=null,moveTargetId=null,ctxTargetId=null,detailFileId=null;
+let selectedIds=new Set(),isBulkMode=false;
+let isDark=false,dashVisible=false,activeTagFilter=null;
+let undoStack=null,undoTimer=null;
+let activeUploads = 0; // Eş zamanlı yükleme sayacı
+
+const MAX_MB = 20 * 1024;
+
+const TAG_META = {
+  work:      { label:'İş',       color:'#3b82f6' },
+  personal:  { label:'Kişisel',  color:'#10b981' },
+  important: { label:'Önemli',   color:'#ef4444' },
+  design:    { label:'Tasarım',  color:'#10b981' },
+  archive:   { label:'Arşiv',    color:'#f59e0b' }
+};
+const TYPE_META = {
+  image: { label:'Görsel', color:'#06b6d4' },
+  pdf:   { label:'PDF',    color:'#ef4444' },
+  video: { label:'Video',  color:'#059669' },
+  audio: { label:'Ses',    color:'#f59e0b' },
+  doc:   { label:'Belge',  color:'#3b82f6' },
+  other: { label:'Diğer',  color:'#94a3b8' }
+};
+const AVATAR_COLORS = ['#4f6ef7','#10b981','#059669','#ef4444','#f59e0b','#06b6d4','#ec4899','#34d399','#14b8a6','#f97316'];
+let selectedAvatarColor = AVATAR_COLORS[0];
+let userProfile = {};
+
+// ── INIT ──
+window._initApp = function(user, loadedDb, loadedFolders, loadedActivity, profile) {
+  currentUser      = profile?.displayName || user.email.split('@')[0];
+  currentUserEmail = user.email;
+  db               = loadedDb;
+  folders          = loadedFolders;
+  activityLog      = loadedActivity;
+  userProfile      = profile || { displayName: currentUser, color: AVATAR_COLORS[0] };
+
+  db.forEach(f => {
+    if (!f.tags)              f.tags    = [];
+    if (!f.note)              f.note    = '';
+    if (f.pinned===undefined) f.pinned  = false;
+  });
+
+  if (localStorage.getItem('drive_theme') === 'dark') applyTheme(true);
+  document.getElementById('app-layer').classList.add('show');
+  applyProfileUI();
+  render();
+};
+
+function save() {
+  if (window._firestoreSave) window._firestoreSave(db, folders, activityLog);
+  render();
+}
+
+function logActivity(action, name) {
+  activityLog.push({ action, name, ts: Date.now() });
+  if (window._firestoreSave) window._firestoreSave(db, folders, activityLog);
+}
+
+// ── THEME ──
+function applyTheme(dark) {
+  isDark = dark;
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.getElementById('theme-btn').innerHTML = dark ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+  localStorage.setItem('drive_theme', dark ? 'dark' : 'light');
+  if (dashVisible) renderDashboard();
+}
+function toggleTheme() { applyTheme(!isDark); }
+
+// ── UNDO ──
+function pushUndo(snapshot, msg) {
+  clearTimeout(undoTimer);
+  undoStack = { snapshot: JSON.parse(JSON.stringify(snapshot)), msg };
+  const toast = document.getElementById('undo-toast');
+  document.getElementById('undo-msg').innerText = msg;
+  toast.classList.add('show');
+  const prog = document.getElementById('undo-progress');
+  prog.style.transition = 'none'; prog.style.width = '100%';
+  setTimeout(() => { prog.style.transition='width 5s linear'; prog.style.width='0%'; }, 30);
+  undoTimer = setTimeout(() => { toast.classList.remove('show'); undoStack=null; }, 5000);
+}
+function doUndo() {
+  if (!undoStack) return;
+  clearTimeout(undoTimer);
+  db = JSON.parse(JSON.stringify(undoStack.snapshot));
+  save();
+  document.getElementById('undo-toast').classList.remove('show');
+  undoStack = null;
+}
+
+// ──────────────────────────────────────────────────
+//  YENİ: FILE UPLOAD — Firebase Storage tabanlı
+//  Dosya binary → Storage'a yüklenir
+//  İndirim URL'si → Firestore metadata'ya kaydedilir
+//  Artık base64 data hiç kullanılmıyor
+// ──────────────────────────────────────────────────
+function handleFiles(files) {
+  if (!window._uploadFileToStorage) {
+    alert('Depolama servisi hazır değil. Sayfayı yenileyin.');
+    return;
+  }
+
+  const fileArray = Array.from(files);
+  let completed = 0;
+  const total = fileArray.length;
+
+  // Progress bar göster
+  const progressBar = document.getElementById('upload-progress-bar');
+  progressBar.classList.add('show');
+  progressBar.style.width = '0%';
+
+  // Upload butonunu devre dışı bırak
+  const uploadBtn = document.getElementById('upload-btn-main');
+  if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Yükleniyor...'; }
+
+  // Her dosya için Storage'a yükle
+  fileArray.forEach(file => {
+    const uid = window._currentUid;
+    if (!uid) { console.error('UID bulunamadı'); return; }
+
+    // Geçici placeholder kaydı oluştur (anlık UI güncellemesi için)
+    const tempId = 'temp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+    const isImg  = file.type.startsWith('image/');
+
+    const tempEntry = {
+      id:          tempId,
+      name:        file.name,
+      size:        (file.size / (1024*1024)).toFixed(2),
+      type:        file.type || 'application/octet-stream',
+      date:        new Date().toLocaleDateString('tr-TR'),
+      dateTs:      Date.now(),
+      downloadURL: null,  // henüz yok
+      storagePath: null,
+      thumb:       null,
+      data:        null,  // artık kullanılmıyor
+      fav:         false, deleted: false, pinned: false,
+      folderId:    currentFolder,
+      tags:        [], note: '',
+      _uploading:  true   // UI'da "yükleniyor" göstergesi
+    };
+
+    db.push(tempEntry);
+    render(); // hemen göster
+
+    window._uploadFileToStorage(file, uid, pct => {
+      // İlerleme çubuğu güncelle (yaklaşık)
+      const overall = Math.round(((completed / total) * 100) + (pct / total));
+      progressBar.style.width = overall + '%';
+    }).then(async ({ fileId, downloadURL, storagePath }) => {
+      // Geçici kaydı güncelle
+      const idx = db.findIndex(f => f.id === tempId);
+      if (idx === -1) return;
+
+      db[idx].id          = fileId;
+      db[idx].downloadURL = downloadURL;
+      db[idx].storagePath = storagePath;
+      db[idx]._uploading  = false;
+
+      // Eğer görsel ise küçük thumbnail oluştur (önizleme için)
+      // NOT: Thumbnail artık blob URL değil, doğrudan downloadURL
+      if (isImg) {
+        db[idx].thumb = downloadURL; // Storage URL'i direkt kullan
+      }
+
+      logActivity('upload', file.name);
+      save();
+
+      completed++;
+      if (completed === total) {
+        progressBar.style.width = '100%';
+        setTimeout(() => {
+          progressBar.classList.remove('show');
+          progressBar.style.width = '0%';
+        }, 600);
+        if (uploadBtn) {
+          uploadBtn.disabled = false;
+          uploadBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Dosya Yükle';
+        }
+        showToast(`${total} dosya başarıyla buluta yüklendi ☁️`);
+      }
+    }).catch(err => {
+      console.error('Upload error:', err);
+      // Başarısız olan geçici kaydı sil
+      db = db.filter(f => f.id !== tempId);
+      completed++;
+
+      let errMsg = 'Yükleme hatası';
+      if (err.code === 'storage/unauthorized') errMsg = 'Depolama izni yok. Firebase Storage kurallarını kontrol edin.';
+      else if (err.code === 'storage/quota-exceeded') errMsg = 'Depolama kotası doldu.';
+      showToast('❌ ' + file.name + ': ' + errMsg);
+      render();
+
+      if (completed === total) {
+        progressBar.classList.remove('show');
+        progressBar.style.width = '0%';
+        if (uploadBtn) {
+          uploadBtn.disabled = false;
+          uploadBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Dosya Yükle';
+        }
+      }
+    });
+  });
+
+  // Input'u temizle (aynı dosyayı tekrar yükleyebilmek için)
+  document.getElementById('file-upload').value = '';
+}
+
+// ── FILE ACTIONS ──
+function toggleFav(id, e) {
+  if (e) e.stopPropagation();
+  const snap = JSON.parse(JSON.stringify(db));
+  const f = db.find(x => x.id===id);
+  if (f) { f.fav=!f.fav; save(); pushUndo(snap, f.fav?`"${f.name}" favorilere eklendi`:`"${f.name}" favorilerden çıkarıldı`); refreshDetail(); }
+}
+function togglePin(id, e) {
+  if (e) e.stopPropagation();
+  const snap = JSON.parse(JSON.stringify(db));
+  const f = db.find(x => x.id===id);
+  if (f) { f.pinned=!f.pinned; save(); pushUndo(snap, f.pinned?`"${f.name}" sabitlendi`:`"${f.name}" sabit kaldırıldı`); refreshDetail(); }
+}
+
+// ─── YENİ: Çöp kutusuna taşı / kalıcı sil ───
+// Kalıcı silme → Storage'dan da sil
+function moveTrash(id, e) {
+  if (e) e.stopPropagation();
+  const snap = JSON.parse(JSON.stringify(db));
+  const f = db.find(x => x.id===id);
+  if (!f) return;
+  if (f.deleted) {
+    // Kalıcı silme: Storage'dan da kaldır
+    if (f.storagePath && window._deleteFileFromStorage) {
+      window._deleteFileFromStorage(f.storagePath);
+    }
+    db = db.filter(x => x.id!==id);
+    save(); pushUndo(snap, `"${f.name}" kalıcı olarak silindi`);
+  } else {
+    f.deleted=true; f.pinned=false;
+    save(); logActivity('delete', f.name); pushUndo(snap, `"${f.name}" çöpe taşındı`);
+  }
+  if (detailFileId===id) closeDetail();
+}
+
+function openRenameModal(id, e) {
+  if (e) e.stopPropagation();
+  renameTargetId=id;
+  const f=db.find(x=>x.id===id);
+  if (!f) return;
+  document.getElementById('rename-inp').value=f.name;
+  document.getElementById('rename-modal').classList.add('show');
+  setTimeout(()=>document.getElementById('rename-inp').select(),50);
+}
+function closeRenameModal() { document.getElementById('rename-modal').classList.remove('show'); }
+function confirmRename() {
+  const val=document.getElementById('rename-inp').value.trim();
+  if (!val) return;
+  const snap=JSON.parse(JSON.stringify(db));
+  const f=db.find(x=>x.id===renameTargetId);
+  if (f) { const old=f.name; f.name=val; save(); logActivity('rename',val); pushUndo(snap,`"${old}" → "${val}"`); }
+  closeRenameModal();
+}
+function saveNote(val) {
+  const f=db.find(x=>x.id===detailFileId);
+  if (f) { f.note=val; if(window._firestoreSave) window._firestoreSave(db,folders,activityLog); }
+}
+function addTag(fileId, tag) {
+  const f=db.find(x=>x.id===fileId);
+  if (!f||f.tags.includes(tag)) return;
+  f.tags.push(tag); save(); refreshDetail();
+}
+function removeTag(fileId, tag, e) {
+  if (e) e.stopPropagation();
+  const f=db.find(x=>x.id===fileId);
+  if (!f) return;
+  f.tags=f.tags.filter(t=>t!==tag); save(); refreshDetail();
+}
+function addTagFromDetail(sel) {
+  if (!sel.value||!detailFileId) { sel.value=''; return; }
+  addTag(detailFileId, sel.value); sel.value='';
+}
+function setTagFilter(tag) {
+  activeTagFilter = activeTagFilter===tag ? null : tag;
+  currentFilter = activeTagFilter ? 'tag' : 'all';
+  if (!activeTagFilter) { document.querySelectorAll('.sb-btn').forEach(b=>b.classList.remove('active')); document.getElementById('btn-all').classList.add('active'); }
+  else { document.querySelectorAll('.sb-btn').forEach(b=>b.classList.remove('active')); }
+  render();
+}
+
+// ── FOLDERS ──
+function openNewFolderModal() { document.getElementById('folder-name-inp').value=''; document.getElementById('folder-modal').classList.add('show'); setTimeout(()=>document.getElementById('folder-name-inp').focus(),50); }
+function closeFolderModal()   { document.getElementById('folder-modal').classList.remove('show'); }
+function confirmNewFolder()   { const name=document.getElementById('folder-name-inp').value.trim(); if(!name)return; folders.push({id:'fld_'+Date.now(),name,parentId:currentFolder}); save(); closeFolderModal(); }
+function deleteFolder(id, e)  { if(e)e.stopPropagation(); db.forEach(f=>{if(f.folderId===id)f.folderId=folders.find(x=>x.id===id)?.parentId||null;}); folders=folders.filter(x=>x.id!==id); save(); }
+function openFolder(id)       { currentFolder=id; render(); }
+function openFolderFilter(id) { currentFolder=id; currentFilter='folder'; document.querySelectorAll('.sb-btn').forEach(b=>b.classList.remove('active')); render(); }
+function goRoot()             { currentFolder=null; currentFilter='all'; document.querySelectorAll('.sb-btn').forEach(b=>b.classList.remove('active')); document.getElementById('btn-all').classList.add('active'); render(); }
+function openMoveModal(id, e) { if(e)e.stopPropagation(); moveTargetId=id; _showMoveModal(isBulkMode&&selectedIds.size>0?[...selectedIds]:[id]); }
+function _showMoveModal(ids)  {
+  const list=document.getElementById('move-folder-list');
+  list.innerHTML=`<button class="ctx-item" onclick="confirmMove(null)"><i class="fa-solid fa-house"></i>Ana Dizin</button>`+
+    folders.map(f=>`<button class="ctx-item" onclick="confirmMove('${f.id}')"><i class="fa-solid fa-folder" style="color:var(--warn)"></i>${f.name}</button>`).join('');
+  document.getElementById('move-modal').classList.add('show');
+}
+function closeMoveModal()     { document.getElementById('move-modal').classList.remove('show'); }
+function confirmMove(folderId) {
+  const snap=JSON.parse(JSON.stringify(db));
+  const ids=isBulkMode&&selectedIds.size>0?[...selectedIds]:[moveTargetId];
+  ids.forEach(id=>{const f=db.find(x=>x.id===id);if(f)f.folderId=folderId;});
+  const dest=folderId?folders.find(x=>x.id===folderId)?.name:'Ana Dizin';
+  save(); pushUndo(snap,`${ids.length} dosya "${dest}" klasörüne taşındı`);
+  if(isBulkMode)clearSelection();
+  closeMoveModal();
+}
+
+// ── SELECTION ──
+function toggleSelect(id, e) {
+  e.stopPropagation();
+  if(selectedIds.has(id))selectedIds.delete(id);else selectedIds.add(id);
+  isBulkMode=selectedIds.size>0;
+  updateBulkBar();
+  const card=document.querySelector(`[data-id="${id}"]`);
+  if(card)card.classList.toggle('selected',selectedIds.has(id));
+}
+function clearSelection() {
+  selectedIds.clear(); isBulkMode=false; updateBulkBar();
+  document.querySelectorAll('.file-card.selected').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('file-grid').classList.remove('select-mode');
+}
+function updateBulkBar() {
+  const bar=document.getElementById('bulk-bar');
+  if(selectedIds.size>0){bar.classList.add('show');document.getElementById('bulk-info').innerText=`${selectedIds.size} dosya seçildi`;document.getElementById('file-grid').classList.add('select-mode');}
+  else{bar.classList.remove('show');document.getElementById('file-grid').classList.remove('select-mode');}
+}
+function bulkPin()   { const snap=JSON.parse(JSON.stringify(db));const n=selectedIds.size;selectedIds.forEach(id=>{const f=db.find(x=>x.id===id);if(f)f.pinned=true;});save();pushUndo(snap,`${n} dosya sabitlendi`);clearSelection(); }
+function bulkFav()   { const snap=JSON.parse(JSON.stringify(db));const n=selectedIds.size;selectedIds.forEach(id=>{const f=db.find(x=>x.id===id);if(f)f.fav=true;});save();pushUndo(snap,`${n} dosya favorilere eklendi`);clearSelection(); }
+function bulkTrash() { const n=selectedIds.size;const snap=JSON.parse(JSON.stringify(db));selectedIds.forEach(id=>{const f=db.find(x=>x.id===id);if(f){f.deleted=true;f.pinned=false;}});save();pushUndo(snap,`${n} dosya çöpe taşındı`);clearSelection(); }
+function bulkMove()  { if(selectedIds.size===0)return;_showMoveModal([...selectedIds]); }
+
+// ── FILTERS / SORT / VIEW ──
+function setFilter(f) { currentFilter=f;currentFolder=null;activeTagFilter=null;document.querySelectorAll('.sb-btn').forEach(b=>b.classList.remove('active'));document.getElementById('btn-'+f).classList.add('active');render(); }
+function handleSearch(v) { searchQuery=v.toLowerCase(); render(); }
+function handleSort(v)   { sortMode=v; render(); }
+function setView(v) {
+  viewMode=v;
+  document.getElementById('vt-grid').classList.toggle('active',v==='grid');
+  document.getElementById('vt-list').classList.toggle('active',v==='list');
+  document.getElementById('file-grid').className=v==='grid'?'grid-view':'list-view';
+  if(isBulkMode)document.getElementById('file-grid').classList.add('select-mode');
+  render();
+}
+
+// ── DASHBOARD ──
+function toggleDashboard() {
+  dashVisible=!dashVisible;
+  document.getElementById('content-area').style.display=dashVisible?'none':'block';
+  document.getElementById('main-toolbar').style.display=dashVisible?'none':'flex';
+  document.getElementById('breadcrumb').style.display=dashVisible?'none':'flex';
+  document.getElementById('dashboard').classList.toggle('show',dashVisible);
+  document.getElementById('btn-dash').classList.toggle('active-view',dashVisible);
+  if(dashVisible)renderDashboard();
+}
+function renderDashboard() {
+  const active=db.filter(x=>!x.deleted);
+  const totalMB=active.reduce((a,b)=>a+parseFloat(b.size),0);
+  const stats=[
+    {icon:'fa-file',      label:'Toplam Dosya',    val:active.length,  sub:`${db.filter(x=>x.deleted).length} çöpte`, color:'#4f6ef7',bg:'rgba(79,110,247,.12)'},
+    {icon:'fa-hard-drive',label:'Kullanılan Alan', val:totalMB<1024?totalMB.toFixed(1)+' MB':(totalMB/1024).toFixed(2)+' GB', sub:`${((totalMB/MAX_MB)*100).toFixed(1)}% doluluk`,color:'#10b981',bg:'rgba(16,185,129,.12)'},
+    {icon:'fa-thumbtack', label:'Sabitlenmiş',     val:active.filter(x=>x.pinned).length, sub:`${active.filter(x=>x.fav).length} favori`,color:'#f59e0b',bg:'rgba(245,158,11,.12)'},
+    {icon:'fa-tag',       label:'Etiketli Dosya',  val:active.filter(x=>x.tags.length>0).length, sub:`${Object.keys(TAG_META).length} etiket türü`,color:'#10b981',bg:'rgba(16,185,129,.12)'},
+  ];
+  document.getElementById('dash-stats').innerHTML=stats.map((s,i)=>
+    `<div class="stat-card" style="animation-delay:${i*.07}s"><div class="sc-icon" style="background:${s.bg};color:${s.color}"><i class="fa-solid ${s.icon}"></i></div><div class="sc-val" style="color:${s.color}">${s.val}</div><div class="sc-lbl">${s.label}</div><div class="sc-sub">${s.sub}</div></div>`
+  ).join('');
+  const days=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+  const now=Date.now();const dayCounts=Array(7).fill(0);
+  active.forEach(f=>{const diff=Math.floor((now-f.dateTs)/(1000*60*60*24));if(diff>=0&&diff<7)dayCounts[6-diff]++;});
+  const maxC=Math.max(...dayCounts,1);
+  const todayIdx=new Date().getDay();
+  const ordered=Array(7).fill(0).map((_,i)=>{const d=(todayIdx-6+i+7)%7;return{label:days[d],count:dayCounts[i]};});
+  const ac=isDark?'#10b981':'#10b981',ac2=isDark?'#34d399':'#34d399';
+  document.getElementById('weekly-bars').innerHTML=ordered.map((d,i)=>{
+    const h=Math.max((d.count/maxC)*100,4);const isT=i===6;
+    return `<div class="bar-wrap"><div class="bar-val">${d.count||''}</div><div class="bar" style="height:${h}px;background:${isT?`linear-gradient(180deg,${ac},${ac2})`:'var(--border)'};opacity:${isT?1:.6}"></div><div class="bar-lbl" style="color:${isT?'var(--accent)':'var(--text3)'};font-weight:${isT?800:600}">${d.label}</div></div>`;
+  }).join('');
+  const tg={image:0,pdf:0,video:0,audio:0,doc:0,other:0};
+  active.forEach(f=>{if(f.type.startsWith('image/'))tg.image++;else if(f.type.includes('pdf'))tg.pdf++;else if(f.type.includes('video'))tg.video++;else if(f.type.includes('audio'))tg.audio++;else if(f.type.includes('word')||f.type.includes('doc')||f.type.includes('text'))tg.doc++;else tg.other++;});
+  const total=active.length||1;
+  const canvas=document.getElementById('donut-canvas');
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,130,130);
+  let sa=-Math.PI/2;
+  const entries=Object.entries(tg).filter(([,v])=>v>0);
+  if(entries.length===0){ctx.beginPath();ctx.arc(65,65,50,0,Math.PI*2);ctx.strokeStyle='var(--border)';ctx.lineWidth=18;ctx.stroke();}
+  else{entries.forEach(([key,val])=>{const sl=(val/total)*Math.PI*2;ctx.beginPath();ctx.moveTo(65,65);ctx.arc(65,65,50,sa,sa+sl);ctx.closePath();ctx.fillStyle=TYPE_META[key].color;ctx.fill();sa+=sl;});ctx.beginPath();ctx.arc(65,65,32,0,Math.PI*2);ctx.fillStyle=isDark?'#151923':'#ffffff';ctx.fill();ctx.fillStyle=isDark?'#eef2fb':'#0f172a';ctx.font='bold 18px Syne,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(active.length,65,62);ctx.font='600 10px DM Sans,sans-serif';ctx.fillStyle=isDark?'#8695b0':'#64748b';ctx.fillText('dosya',65,78);}
+  document.getElementById('donut-legend').innerHTML=entries.map(([key,val])=>
+    `<div class="legend-item"><div class="legend-dot" style="background:${TYPE_META[key].color}"></div><span>${TYPE_META[key].label}</span><span class="legend-pct">${val}</span></div>`
+  ).join('');
+  const top5=[...active].sort((a,b)=>parseFloat(b.size)-parseFloat(a.size)).slice(0,5);
+  document.getElementById('top-files-list').innerHTML=top5.length===0
+    ?`<p style="color:var(--text3);font-size:13px;text-align:center;padding:20px 0">Henüz dosya yok</p>`
+    :top5.map((f,i)=>`<div class="top-file-row"><div class="top-file-num">${i+1}</div><div class="top-file-icon"><i class="fa-solid ${getIcon(f.type)}"></i></div><div class="top-file-name" title="${f.name}">${f.name}</div><div class="top-file-size">${f.size} MB</div></div>`).join('');
+  const tagCounts={};
+  active.forEach(f=>(f.tags||[]).forEach(t=>{tagCounts[t]=(tagCounts[t]||0)+1;}));
+  const maxTag=Math.max(...Object.values(tagCounts),1);
+  document.getElementById('tag-breakdown').innerHTML=Object.entries(tagCounts).length===0
+    ?`<p style="color:var(--text3);font-size:13px;text-align:center;padding:20px 0">Henüz etiket eklenmedi</p>`
+    :Object.entries(tagCounts).sort((a,b)=>b[1]-a[1]).map(([tag,cnt])=>{const m=TAG_META[tag]||{label:tag,color:'#94a3b8'};const pct=Math.round((cnt/maxTag)*100);return`<div class="tag-bar-item"><div class="tag-bar-header"><span style="color:${m.color};font-weight:800">${m.label}</span><span style="color:var(--text3)">${cnt} dosya</span></div><div class="tag-bar-bg"><div class="tag-bar-fill" style="width:${pct}%;background:${m.color}"></div></div></div>`;}).join('');
+  const recentActs=activityLog.slice(-8).reverse();
+  const aColors={upload:'#10b981',delete:'#ef4444',rename:'#4f6ef7'};
+  const aIcons ={upload:'fa-cloud-arrow-up',delete:'fa-trash',rename:'fa-pen'};
+  const aLabels={upload:'Yüklendi',delete:'Silindi',rename:'Yeniden adlandırıldı'};
+  document.getElementById('activity-list').innerHTML=recentActs.length===0
+    ?`<p style="color:var(--text3);font-size:13px;text-align:center;padding:20px 0">Aktivite yok</p>`
+    :recentActs.map(a=>{const dt=new Date(a.ts);const ts=dt.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' · '+dt.toLocaleDateString('tr-TR',{day:'numeric',month:'short'});return`<div class="act-item"><div class="act-dot" style="background:${aColors[a.action]||'#94a3b8'}"></div><div class="act-body"><div class="act-title">${a.name}</div><div class="act-time"><i class="fa-solid ${aIcons[a.action]||'fa-circle'}" style="font-size:9px;margin-right:4px;color:${aColors[a.action]||'#94a3b8'}"></i>${aLabels[a.action]||a.action} · ${ts}</div></div></div>`;}).join('');
+}
+
+// ── RENDER ──
+function render() {
+  if(dashVisible)renderDashboard();
+  renderSidebar();
+  renderBreadcrumb();
+  renderFolders();
+  renderFiles();
+  updateStorage();
+  if(detailFileId)refreshDetail();
+}
+function renderSidebar() {
+  const active=db.filter(x=>!x.deleted);
+  document.getElementById('cnt-all').innerText    =active.length;
+  document.getElementById('cnt-pinned').innerText =active.filter(x=>x.pinned).length;
+  document.getElementById('cnt-image').innerText  =active.filter(x=>x.type&&x.type.startsWith('image/')).length;
+  document.getElementById('cnt-fav').innerText    =active.filter(x=>x.fav).length;
+  document.getElementById('cnt-trash').innerText  =db.filter(x=>x.deleted).length;
+  const allTags=[...new Set(active.flatMap(x=>x.tags||[]))];
+  document.getElementById('tag-filter-list').innerHTML=allTags.length===0
+    ?`<span style="font-size:11px;color:var(--text3);padding:0 6px">Henüz etiket yok</span>`
+    :allTags.map(tag=>{const m=TAG_META[tag]||{label:tag,color:'#94a3b8'};const isA=activeTagFilter===tag;return`<button class="tag-pill-sb${isA?' active':''}" style="background:${isA?m.color:'none'};border-color:${isA?'transparent':m.color+'55'};color:${isA?'#fff':m.color}" onclick="setTagFilter('${tag}')"><i class="fa-solid fa-circle" style="font-size:5px"></i>${m.label}</button>`;}).join('');
+  document.getElementById('folder-list').innerHTML=folders.filter(f=>!f.parentId).map(f=>
+    `<button class="folder-sb${currentFolder===f.id&&currentFilter==='folder'?' active':''}" onclick="openFolderFilter('${f.id}')"><i class="fa-solid fa-folder" style="color:var(--warn);font-size:11px"></i>${f.name}</button>`
+  ).join('');
+}
+function renderBreadcrumb() {
+  const bc=document.getElementById('breadcrumb');
+  if(!currentFolder){bc.innerHTML=`<span class="bc-item cur" ondragover="onFolderDragOver(event,this)" ondragleave="onFolderDragLeave(this)" ondrop="onFolderDrop(event,null)" style="padding:3px 8px;border-radius:6px">Ana Dizin</span>`;return;}
+  const folder=folders.find(f=>f.id===currentFolder);
+  bc.innerHTML=`<span class="bc-item" onclick="goRoot()">Ana Dizin</span><span class="bc-sep"><i class="fa-solid fa-chevron-right"></i></span><span class="bc-item cur">${folder?folder.name:''}</span>`;
+}
+function renderFolders() {
+  const row=document.getElementById('folder-row');
+  if(currentFilter!=='all'&&currentFilter!=='folder'){row.innerHTML='';return;}
+  const sub=folders.filter(f=>(f.parentId||null)===currentFolder);
+  row.innerHTML=sub.map(f=>{const cnt=db.filter(x=>x.folderId===f.id&&!x.deleted).length;return`<div class="folder-card" onclick="openFolder('${f.id}')" ondragover="onFolderDragOver(event,this)" ondragleave="onFolderDragLeave(this)" ondrop="onFolderDrop(event,'${f.id}')"><i class="fa-solid fa-folder fi"></i><div><div class="fn">${f.name}</div><div class="fc">${cnt} dosya</div></div><button class="delf" onclick="deleteFolder('${f.id}',event)"><i class="fa-solid fa-xmark"></i></button></div>`;}).join('');
+}
+function renderFiles() {
+  const grid=document.getElementById('file-grid');
+  const empty=document.getElementById('empty-view');
+  let filtered=db.filter(x=>{
+    const ms=x.name.toLowerCase().includes(searchQuery);
+    if(currentFilter==='trash')    return x.deleted&&ms;
+    if(x.deleted)                  return false;
+    if(currentFilter==='image')    return x.type&&x.type.startsWith('image/')&&ms;
+    if(currentFilter==='favorite') return x.fav&&ms;
+    if(currentFilter==='pinned')   return x.pinned&&ms;
+    if(currentFilter==='tag')      return activeTagFilter&&x.tags.includes(activeTagFilter)&&ms;
+    return(x.folderId===currentFolder)&&ms;
+  });
+  // Gelişmiş filtre uygula
+  if(typeof applyAdvFilterToList === 'function') filtered = applyAdvFilterToList(filtered);
+  filtered.sort((a,b)=>{
+    if(sortMode==='name-asc')  return a.name.localeCompare(b.name);
+    if(sortMode==='name-desc') return b.name.localeCompare(a.name);
+    if(sortMode==='size-asc')  return parseFloat(a.size)-parseFloat(b.size);
+    if(sortMode==='size-desc') return parseFloat(b.size)-parseFloat(a.size);
+    if(sortMode==='date-asc')  return(a.dateTs||0)-(b.dateTs||0);
+    return(b.dateTs||0)-(a.dateTs||0);
+  });
+  const L = typeof LANG !== 'undefined' ? LANG[currentLang] : null;
+  const titles={all: L?L.allFiles:'Tüm Dosyalar', image:L?L.photos:'Fotoğraflar', favorite:L?L.favorites:'Favoriler', trash:'Çöp Kutusu', pinned:L?L.pinned:'Sabitlenmiş', folder:folders.find(f=>f.id===currentFolder)?.name||'Klasör', tag:activeTagFilter?TAG_META[activeTagFilter]?.label:'Etiket'};
+  document.getElementById('view-title').innerText =titles[currentFilter]||'Tüm Dosyalar';
+  document.getElementById('file-count').innerText =`${filtered.length} dosya`;
+  const pinnedSec=document.getElementById('pinned-section');
+  const pinnedRow=document.getElementById('pinned-row');
+  if(currentFilter==='all'&&!searchQuery){
+    const pf=db.filter(x=>x.pinned&&!x.deleted);
+    if(pf.length>0){pinnedSec.style.display='block';pinnedRow.innerHTML=pf.map(f=>`<div class="pinned-chip" onclick="openPreview('${f.id}')"><i class="fa-solid ${getIcon(f.type)} pi"></i><div class="pname" title="${f.name}">${f.name}</div><button class="punpin" onclick="togglePin('${f.id}',event)" title="Sabiti kaldır"><i class="fa-solid fa-xmark"></i></button></div>`).join('');}
+    else pinnedSec.style.display='none';
+  } else pinnedSec.style.display='none';
+  const hasFolders=document.getElementById('folder-row').children.length>0;
+  if(filtered.length===0&&!hasFolders){grid.innerHTML='';empty.style.display='flex';}
+  else{empty.style.display='none';renderCardsChunked(grid,filtered);}
+  if(isBulkMode)grid.classList.add('select-mode');
+  // Son açılanlar
+  if(typeof renderRecent === 'function') renderRecent();
+}
+
+let _renderKey=0;
+function renderCardsChunked(grid, items) {
+  const key=++_renderKey;
+  const CHUNK=12;
+  grid.innerHTML='';
+  let i=0;
+  function nextChunk() {
+    if(_renderKey!==key)return;
+    const frag=document.createDocumentFragment();
+    const end=Math.min(i+CHUNK,items.length);
+    for(;i<end;i++){const div=document.createElement('div');div.innerHTML=buildCard(items[i],i);const card=div.firstElementChild;if(card)frag.appendChild(card);}
+    grid.appendChild(frag);
+    if(i<items.length)requestAnimationFrame(nextChunk);
+  }
+  requestAnimationFrame(nextChunk);
+}
+
+// ─────────────────────────────────────────────────
+//  YENİ buildCard: artık data: URL yerine downloadURL kullanıyor
+// ─────────────────────────────────────────────────
+function buildCard(f, i) {
+  const isImg = f.type && f.type.startsWith('image/');
+  // Önce downloadURL'i kullan (Storage), yoksa data (eski uyumluluk)
+  const imgSrc = f.downloadURL || f.data || null;
+  const uploading = f._uploading;
+
+  const thumb = isImg && imgSrc
+    ? `<img src="${imgSrc}" loading="lazy" decoding="async">`
+    : `<i class="fa-solid ${getIcon(f.type)}"></i>`;
+
+  const delay = Math.min(i * .022, .25);
+  const tags = (f.tags||[]).slice(0,2).map(t=>{const m=TAG_META[t]||{color:'#94a3b8',label:t};return`<span class="tag-pill" style="background:${m.color}">${m.label}</span>`;}).join('');
+  const sel    = selectedIds.has(f.id)?'selected':'';
+  const pinCls = f.pinned?'pinned-card':'';
+  const upCls  = uploading?'uploading':''; // Yükleniyor animasyonu
+
+  if(viewMode==='list'){
+    return `<div class="file-card ${sel} ${pinCls} ${upCls}" data-id="${f.id}" style="animation-delay:${delay}s" draggable="${!uploading}" ondragstart="onFileDragStart('${f.id}',event)" ondragend="onFileDragEnd('${f.id}')" oncontextmenu="showCtx(event,'${f.id}')">
+      <div class="sel-chk" onclick="toggleSelect('${f.id}',event)"><i class="fa-solid fa-check"></i></div>
+      <div class="file-thumb">${thumb}</div>
+      <div class="file-info" onclick="handleCardClick('${f.id}',event)">
+        <div class="file-name" title="${f.name}">${f.name}${f.pinned?'<i class="fa-solid fa-thumbtack" style="color:var(--warn);font-size:9px;margin-left:5px"></i>':''}${uploading?'<i class="fa-solid fa-cloud-arrow-up" style="color:var(--accent);font-size:9px;margin-left:5px;animation:blink .8s infinite"></i>':''}</div>
+        <div class="file-meta"><span>${f.size} MB</span><span>${f.date}</span>${tags?`<span>${tags}</span>`:''}</div>
+      </div>
+      ${!uploading?`<div class="hover-acts">
+        <button class="ha pin${f.pinned?' pin-on':''}" onclick="togglePin('${f.id}',event)"><i class="fa-solid fa-thumbtack"></i></button>
+        <button class="ha fav${f.fav?' fav-on':''}" onclick="toggleFav('${f.id}',event)"><i class="${f.fav?'fa-solid':'fa-regular'} fa-star"></i></button>
+        <button class="ha inf" onclick="openDetail('${f.id}',event)"><i class="fa-solid fa-circle-info"></i></button>
+        <button class="ha del" onclick="moveTrash('${f.id}',event)"><i class="fa-solid fa-trash-can"></i></button>
+      </div>`:''}
+    </div>`;
+  }
+
+  const clickFn = !uploading
+    ? (isImg ? `openGallery('${f.id}')` : `handleCardClick('${f.id}',event)`)
+    : '';
+
+  return `<div class="file-card ${sel} ${pinCls} ${upCls}" data-id="${f.id}" style="animation-delay:${delay}s" ${clickFn?`onclick="${clickFn}"`:''}
+    draggable="${!uploading}" ondragstart="onFileDragStart('${f.id}',event)" ondragend="onFileDragEnd('${f.id}')" oncontextmenu="${!uploading?`showCtx(event,'${f.id}')`:''}">
+    <div class="sel-chk" onclick="toggleSelect('${f.id}',event)"><i class="fa-solid fa-check"></i></div>
+    ${f.pinned?`<div class="pin-ind"><i class="fa-solid fa-thumbtack"></i></div>`:''}
+    ${uploading?'':''}
+    ${!uploading?`<div class="hover-acts">
+      <button class="ha pin${f.pinned?' pin-on':''}" onclick="togglePin('${f.id}',event)"><i class="fa-solid fa-thumbtack"></i></button>
+      <button class="ha fav${f.fav?' fav-on':''}" onclick="toggleFav('${f.id}',event)"><i class="${f.fav?'fa-solid':'fa-regular'} fa-star"></i></button>
+      <button class="ha ren" onclick="openRenameModal('${f.id}',event)"><i class="fa-solid fa-pen"></i></button>
+      <button class="ha inf" onclick="openDetail('${f.id}',event)"><i class="fa-solid fa-circle-info"></i></button>
+      <button class="ha del" onclick="moveTrash('${f.id}',event)"><i class="fa-solid fa-trash-can"></i></button>
+    </div>`:''}
+    <div class="file-thumb">${thumb}${uploading?`<div style="position:absolute;bottom:0;left:0;right:0;padding:4px;background:rgba(0,0,0,.5);color:#fff;font-size:9px;text-align:center;font-weight:700">☁️ Yükleniyor...</div>`:''}</div>
+    <div class="file-info"><div class="file-name" title="${f.name}">${f.name}</div><div class="file-meta"><span>${f.size} MB</span><span>${f.date}</span></div><div class="file-tags">${tags}</div></div>
+  </div>`;
+}
+
+function getIcon(t){if(!t)return'fa-file-lines';if(t.includes('pdf'))return'fa-file-pdf';if(t.includes('zip')||t.includes('rar'))return'fa-file-zipper';if(t.includes('word')||t.includes('doc'))return'fa-file-word';if(t.includes('excel')||t.includes('sheet')||t.includes('csv'))return'fa-file-excel';if(t.includes('video'))return'fa-file-video';if(t.includes('audio'))return'fa-file-audio';if(t.includes('text')||t.includes('json'))return'fa-file-code';return'fa-file-lines';}
+function updateStorage(){const used=db.filter(x=>!x.deleted).reduce((a,b)=>a+parseFloat(b.size),0);const perc=Math.min((used/MAX_MB)*100,100).toFixed(1);document.getElementById('storage-bar').style.width=perc+'%';document.getElementById('storage-perc').innerText=perc+'%';document.getElementById('storage-val').innerText=used<1024?used.toFixed(1)+' MB':(used/1024).toFixed(2)+' GB';}
+function handleCardClick(id,e){if(isBulkMode){toggleSelect(id,e);return;}openPreview(id);}
+
+// ── DETAIL ──
+function openDetail(id,e){if(e)e.stopPropagation();detailFileId=id;document.getElementById('detail-panel').classList.add('open');refreshDetail();}
+function closeDetail(){detailFileId=null;document.getElementById('detail-panel').classList.remove('open');}
+function refreshDetail(){
+  if(!detailFileId)return;
+  const f=db.find(x=>x.id===detailFileId);
+  if(!f){closeDetail();return;}
+  const isImg=f.type&&f.type.startsWith('image/');
+  // downloadURL veya data kullan
+  const imgSrc = f.downloadURL || f.data || null;
+  document.getElementById('dp-thumb').innerHTML=isImg&&imgSrc?`<img src="${imgSrc}" alt="${f.name}">`:`<div class="dp-icon-big"><i class="fa-solid ${getIcon(f.type)}"></i></div>`;
+  document.getElementById('dp-name').innerText=f.name;
+  document.getElementById('dp-type').innerText=f.type||'Bilinmiyor';
+  document.getElementById('dp-size').innerText=f.size+' MB';
+  document.getElementById('dp-date').innerText=f.date;
+  document.getElementById('dp-mime').innerText=f.type?.split('/')[1]?.toUpperCase()||'—';
+  document.getElementById('dp-fav').innerHTML=f.fav?`<span style="color:var(--warn)"><i class="fa-solid fa-star"></i> Evet</span>`:'—';
+  document.getElementById('dp-pin').innerHTML=f.pinned?`<span style="color:var(--warn)"><i class="fa-solid fa-thumbtack"></i> Evet</span>`:'—';
+  document.getElementById('dp-folder').innerText=folders.find(x=>x.id===f.folderId)?.name||'Ana Dizin';
+  document.getElementById('dp-tags').innerHTML=(f.tags||[]).length===0
+    ?`<span style="font-size:11.5px;color:var(--text3)">Etiket eklenmemiş</span>`
+    :(f.tags||[]).map(t=>{const m=TAG_META[t]||{label:t,color:'#94a3b8'};return`<span class="dp-tag-item" style="background:${m.color}">${m.label}<button class="rmtag" onclick="removeTag('${f.id}','${t}',event)"><i class="fa-solid fa-xmark"></i></button></span>`;}).join('');
+  const noteEl=document.getElementById('dp-note');
+  if(document.activeElement!==noteEl)noteEl.value=f.note||'';
+  const pinBtn=document.getElementById('dp-pin-btn');
+  pinBtn.innerHTML=f.pinned?'<i class="fa-solid fa-thumbtack"></i> Kaldır':'<i class="fa-solid fa-thumbtack"></i> Sabitle';
+  pinBtn.onclick=()=>togglePin(f.id,null);
+  // İndir: downloadURL varsa doğrudan kullan
+  document.getElementById('dp-dl-btn').onclick=()=>{
+    const url=f.downloadURL||f.data;
+    if(!url)return;
+    const a=document.createElement('a');a.href=url;a.download=f.name;a.target='_blank';a.click();
+  };
+  document.getElementById('dp-del-btn').onclick=()=>moveTrash(f.id,null);
+  // Düzenle butonu — sadece görseller için
+  const editBtn = document.getElementById('dp-edit-btn');
+  if(editBtn) { editBtn.style.display = isImg ? 'flex' : 'none'; editBtn.onclick = () => openEditor(f.id); }
+  // Context menüde de edit göster
+  const ctxEditImg = document.getElementById('ctx-edit-img');
+  if(ctxEditImg) ctxEditImg.style.display = isImg ? 'block' : 'none';
+}
+
+// ── PREVIEW ──
+function openPreview(id){
+  const f=db.find(x=>x.id===id);
+  if(!f)return;
+  // Son açılanlara ekle
+  if(typeof trackRecent === 'function') trackRecent(id);
+  // Yükleniyorsa açma
+  if(f._uploading){showToast('Dosya hâlâ yükleniyor, lütfen bekleyin...');return;}
+  const url=f.downloadURL||f.data;
+  if(!url){showToast('Dosya URL\'si bulunamadı.');return;}
+  document.getElementById('pv-name').innerText=f.name;
+  document.getElementById('pv-info-text').innerText=`${f.size} MB • ${f.date} • ${f.type}`;
+  document.getElementById('pv-download').href=url;
+  document.getElementById('pv-download').download=f.name;
+  const cont=document.getElementById('pv-container');
+  if(f.type&&f.type.startsWith('image/'))        cont.innerHTML=`<img src="${url}" alt="${f.name}">`;
+  else if(f.type&&f.type.includes('video'))       cont.innerHTML=`<video src="${url}" controls style="max-width:100%;max-height:70vh;border-radius:12px"></video>`;
+  else if(f.type&&f.type.includes('audio'))       cont.innerHTML=`<audio src="${url}" controls style="width:100%"></audio>`;
+  else cont.innerHTML=`<div style="text-align:center"><i class="fa-solid ${getIcon(f.type)}" style="font-size:80px;color:rgba(255,255,255,.13);margin-bottom:16px;display:block"></i><p style="color:rgba(255,255,255,.38);font-size:13px">Önizleme desteklenmiyor — <a href="${url}" target="_blank" style="color:var(--accent)">İndir</a></p></div>`;
+  const m=document.getElementById('pv-modal');
+  m.classList.add('show');setTimeout(()=>m.classList.add('visible'),10);
+}
+function closePreview(){const m=document.getElementById('pv-modal');m.classList.remove('visible');setTimeout(()=>m.classList.remove('show'),250);}
+document.getElementById('pv-modal').addEventListener('click',function(e){if(e.target===this)closePreview();});
+
+// ── CTX ──
+function showCtx(e,id){
+  e.preventDefault();e.stopPropagation();
+  ctxTargetId=id;
+  const f=db.find(x=>x.id===id);if(!f)return;
+  const menu=document.getElementById('ctx-menu');
+  const mx=Math.min(e.clientX,window.innerWidth-185);const my=Math.min(e.clientY,window.innerHeight-235);
+  menu.style.left=mx+'px';menu.style.top=my+'px';menu.style.display='block';
+  document.getElementById('ctx-pin').innerHTML   =`<i class="fa-solid fa-thumbtack"></i>${f.pinned?'Sabiti Kaldır':'Sabitle'}`;
+  document.getElementById('ctx-fav').innerHTML   =`<i class="fa-${f.fav?'solid':'regular'} fa-star"></i>${f.fav?'Favoriden Çıkar':'Favorilere Ekle'}`;
+  document.getElementById('ctx-delete').innerHTML=`<i class="fa-solid fa-trash"></i>${f.deleted?'Kalıcı Sil':'Çöpe At'}`;
+}
+document.addEventListener('click',()=>{document.getElementById('ctx-menu').style.display='none';});
+document.getElementById('ctx-open').onclick   =()=>openPreview(ctxTargetId);
+document.getElementById('ctx-detail').onclick =()=>openDetail(ctxTargetId,null);
+document.getElementById('ctx-rename').onclick =()=>openRenameModal(ctxTargetId,null);
+document.getElementById('ctx-pin').onclick    =()=>togglePin(ctxTargetId,null);
+document.getElementById('ctx-fav').onclick    =()=>toggleFav(ctxTargetId,null);
+document.getElementById('ctx-move').onclick   =()=>openMoveModal(ctxTargetId,null);
+document.getElementById('ctx-delete').onclick =()=>moveTrash(ctxTargetId,null);
+
+// ── DRAG & DROP (dosya yükleme) ──
+const ca=document.getElementById('content-area');
+ca.addEventListener('dragover',e=>{e.preventDefault();ca.classList.add('drag-active');});
+ca.addEventListener('dragleave',()=>ca.classList.remove('drag-active'));
+ca.addEventListener('drop',e=>{e.preventDefault();ca.classList.remove('drag-active');handleFiles(e.dataTransfer.files);});
+let dragFileId=null;
+function onFileDragStart(id,e){dragFileId=id;setTimeout(()=>{const card=document.querySelector(`[data-id="${id}"]`);if(card)card.classList.add('dragging');},0);}
+function onFileDragEnd(id){dragFileId=null;document.querySelector(`[data-id="${id}"]`)?.classList.remove('dragging');document.querySelectorAll('.folder-card.drag-over').forEach(el=>el.classList.remove('drag-over'));}
+function onFolderDragOver(e,el){e.preventDefault();e.stopPropagation();el.classList.add('drag-over');}
+function onFolderDragLeave(el){el.classList.remove('drag-over');}
+function onFolderDrop(e,folderId){e.preventDefault();e.stopPropagation();document.querySelectorAll('.folder-card.drag-over').forEach(el=>el.classList.remove('drag-over'));if(!dragFileId)return;const f=db.find(x=>x.id===dragFileId);if(!f)return;const snap=JSON.parse(JSON.stringify(db));f.folderId=folderId;const dest=folderId?folders.find(x=>x.id===folderId)?.name:'Ana Dizin';save();pushUndo(snap,`"${f.name}" → "${dest}" klasörüne taşındı`);dragFileId=null;}
+
+// ── GALLERY ──
+let galImages=[],galIdx=0;
+function openGallery(startId){
+  const grid=document.getElementById('file-grid');
+  const cards=[...grid.querySelectorAll('.file-card[data-id]')];
+  galImages=cards.map(c=>db.find(x=>x.id===c.getAttribute('data-id'))).filter(f=>f&&f.type&&f.type.startsWith('image/')&&!f.deleted&&!f._uploading&&(f.downloadURL||f.data));
+  if(galImages.length===0)return;
+  galIdx=galImages.findIndex(f=>f.id===startId);
+  if(galIdx<0)galIdx=0;
+  const modal=document.getElementById('gallery-modal');
+  modal.classList.add('show');setTimeout(()=>modal.classList.add('visible'),10);
+  galRender();
+}
+function galRender(){
+  const f=galImages[galIdx];if(!f)return;
+  const url=f.downloadURL||f.data;
+  const img=document.getElementById('gal-img');
+  img.classList.add('switching');
+  setTimeout(()=>{img.src=url;img.alt=f.name;img.classList.remove('switching');},150);
+  document.getElementById('gal-title').innerText  =f.name;
+  document.getElementById('gal-counter').innerText=`${galIdx+1} / ${galImages.length}`;
+  document.getElementById('gal-dl').href=url;document.getElementById('gal-dl').download=f.name;
+  const favBtn=document.getElementById('gal-fav-btn');
+  favBtn.innerHTML=f.fav?'<i class="fa-solid fa-star" style="color:var(--warn)"></i>':'<i class="fa-regular fa-star"></i>';
+  favBtn.onclick=()=>{toggleFav(f.id,null);galRender();};
+  document.getElementById('gal-prev').disabled=galIdx===0;
+  document.getElementById('gal-next').disabled=galIdx===galImages.length-1;
+  const strip=document.getElementById('gal-filmstrip');
+  strip.innerHTML=galImages.map((fi,i)=>{const u=fi.downloadURL||fi.data;return`<div class="gal-thumb ${i===galIdx?'active':''}" onclick="galGoto(${i})" id="gth-${i}"><img src="${u}" alt="${fi.name}"></div>`;}).join('');
+  setTimeout(()=>{const active=document.getElementById(`gth-${galIdx}`);if(active)active.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});},50);
+  const dots=document.getElementById('gal-dots');
+  if(galImages.length<=12){dots.innerHTML=galImages.map((_,i)=>`<button class="gal-dot ${i===galIdx?'active':''}" onclick="galGoto(${i})"></button>`).join('');dots.style.display='flex';}
+  else dots.style.display='none';
+}
+function galStep(dir){const next=galIdx+dir;if(next<0||next>=galImages.length)return;galIdx=next;galRender();}
+function galGoto(i){galIdx=i;galRender();}
+function closeGallery(){const m=document.getElementById('gallery-modal');m.classList.remove('visible');setTimeout(()=>m.classList.remove('show'),300);}
+
+// ── KEYBOARD ──
+function openKb(){document.getElementById('kb-overlay').classList.add('show');}
+function closeKb(){document.getElementById('kb-overlay').classList.remove('show');}
+let focusedCardIdx=-1;
+function getVisibleCards(){return[...document.querySelectorAll('#file-grid .file-card[data-id]')];}
+function highlightCard(idx){const cards=getVisibleCards();cards.forEach(c=>c.style.outline='');if(idx>=0&&idx<cards.length){cards[idx].style.outline='2.5px solid var(--accent)';cards[idx].scrollIntoView({behavior:'smooth',block:'nearest'});focusedCardIdx=idx;}}
+
+document.addEventListener('keydown',e=>{
+  const galOpen=document.getElementById('gallery-modal').classList.contains('show');
+  const pvOpen =document.getElementById('pv-modal').classList.contains('show');
+  const anyModal=document.getElementById('rename-modal').classList.contains('show')||document.getElementById('folder-modal').classList.contains('show')||document.getElementById('move-modal').classList.contains('show')||document.getElementById('kb-overlay').classList.contains('show');
+  if(galOpen){if(e.key==='ArrowRight'){e.preventDefault();galStep(1);return;}if(e.key==='ArrowLeft'){e.preventDefault();galStep(-1);return;}if(e.key==='Escape'){closeGallery();return;}return;}
+  if(anyModal){if(e.key==='Escape'){closeRenameModal();closeFolderModal();closeMoveModal();closeKb();}return;}
+  if(pvOpen){if(e.key==='Escape')closePreview();return;}
+  if(e.key==='Escape'){closePreview();if(isBulkMode)clearSelection();focusedCardIdx=-1;getVisibleCards().forEach(c=>c.style.outline='');return;}
+  if(e.key==='?'){openKb();return;}
+  if(e.key==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();doUndo();return;}
+  if(e.key==='a'&&(e.ctrlKey||e.metaKey)&&!dashVisible){e.preventDefault();document.querySelectorAll('.file-card[data-id]').forEach(c=>{const id=c.getAttribute('data-id');if(id){selectedIds.add(id);c.classList.add('selected');}});isBulkMode=selectedIds.size>0;updateBulkBar();return;}
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey){const inp=document.querySelector('.search-wrap input');if(document.activeElement!==inp){e.preventDefault();inp?.focus();}return;}
+  const cards=getVisibleCards();
+  if(e.key==='ArrowRight'&&!e.ctrlKey){e.preventDefault();if(focusedCardIdx<cards.length-1)highlightCard(focusedCardIdx+1);return;}
+  if(e.key==='ArrowLeft'&&!e.ctrlKey){e.preventDefault();if(focusedCardIdx>0)highlightCard(focusedCardIdx-1);return;}
+  if(e.key==='ArrowDown'&&!e.ctrlKey){e.preventDefault();const cols=viewMode==='grid'?Math.floor(document.getElementById('file-grid').offsetWidth/160):1;if(focusedCardIdx+cols<cards.length)highlightCard(focusedCardIdx+cols);return;}
+  if(e.key==='ArrowUp'&&!e.ctrlKey){e.preventDefault();const cols=viewMode==='grid'?Math.floor(document.getElementById('file-grid').offsetWidth/160):1;if(focusedCardIdx-cols>=0)highlightCard(focusedCardIdx-cols);return;}
+  if(e.key==='Enter'&&focusedCardIdx>=0&&cards[focusedCardIdx]){const id=cards[focusedCardIdx].getAttribute('data-id');const f=db.find(x=>x.id===id);if(f&&f.type&&f.type.startsWith('image/'))openGallery(id);else openPreview(id);return;}
+  if(e.key===' '&&focusedCardIdx>=0&&cards[focusedCardIdx]){e.preventDefault();const id=cards[focusedCardIdx].getAttribute('data-id');toggleSelect(id,e);return;}
+  if(e.key==='Delete'&&focusedCardIdx>=0&&cards[focusedCardIdx]){const id=cards[focusedCardIdx].getAttribute('data-id');moveTrash(id,null);return;}
+  if(e.key==='F2'&&focusedCardIdx>=0&&cards[focusedCardIdx]){const id=cards[focusedCardIdx].getAttribute('data-id');openRenameModal(id,null);return;}
+});
+
+// ── PROFILE ──
+function applyProfileUI(){
+  const el=document.getElementById('avatar-char');
+  if(el){el.innerText=(userProfile.displayName||currentUser||'U')[0].toUpperCase();el.style.background=userProfile.color||AVATAR_COLORS[0];}
+  const un=document.getElementById('user-name');
+  if(un){const dot=document.getElementById('sync-dot');un.innerHTML=(userProfile.displayName||currentUser||'Kullanıcı');if(dot)un.appendChild(dot);}
+}
+function openProfile(){
+  selectedAvatarColor=userProfile.color||AVATAR_COLORS[0];
+  document.getElementById('profile-username-inp').value=userProfile.displayName||currentUser||'';
+  document.getElementById('profile-hint').innerText='';
+  document.getElementById('profile-current-name').innerText=userProfile.displayName||currentUser||'';
+  const prev=document.getElementById('profile-avatar-preview');
+  prev.innerText=(userProfile.displayName||currentUser||'U')[0].toUpperCase();
+  prev.style.background=selectedAvatarColor;
+  const row=document.getElementById('color-picker-row');
+  row.innerHTML=AVATAR_COLORS.map(col=>`<div class="color-dot ${col===selectedAvatarColor?'active':''}" style="background:${col}" onclick="selectAvatarColor('${col}')"></div>`).join('');
+  document.getElementById('profile-modal').classList.add('show');
+}
+function selectAvatarColor(col){
+  selectedAvatarColor=col;
+  document.querySelectorAll('.color-dot').forEach(d=>d.classList.toggle('active',d.style.background===col||d.style.backgroundColor===col));
+  document.getElementById('profile-avatar-preview').style.background=col;
+}
+function closeProfile(){document.getElementById('profile-modal').classList.remove('show');}
+function saveProfile(){
+  const newName=document.getElementById('profile-username-inp').value.trim();
+  if(!newName){document.getElementById('profile-hint').style.color='var(--danger)';document.getElementById('profile-hint').innerText='Ad boş olamaz.';return;}
+  userProfile.displayName=newName;userProfile.color=selectedAvatarColor;currentUser=newName;
+  if(window._firestoreSaveProfile)window._firestoreSaveProfile(userProfile);
+  applyProfileUI();closeProfile();
+}
+
+// ── SEND MODAL ──
+let sendSelectedIds=new Set();
+let inboxItems=[];
+window._getDbFiles=()=>db;
+window._getUserDisplayName=()=>userProfile.displayName||currentUser;
+
+// UID'yi global'e aç (upload için gerekli)
+window._initApp_original = window._initApp;
+window._initApp = function(user, loadedDb, loadedFolders, loadedActivity, profile) {
+  window._currentUid = user.uid; // Storage yükleme için UID
+  window._initApp_original(user, loadedDb, loadedFolders, loadedActivity, profile);
+};
+
+window._addIncomingFiles=function(files){
+  files.forEach(f=>{
+    const entry={
+      id:          'f_'+Date.now()+'_'+Math.random().toString(36).substr(2,6),
+      name:        f.name,
+      size:        f.size,
+      type:        f.type,
+      downloadURL: f.downloadURL||null,
+      storagePath: f.storagePath||null,
+      folderId:    null, fav:false, deleted:false, pinned:false,
+      tags:[], note:'', dateTs:Date.now(),
+      date:new Date().toLocaleDateString('tr-TR')
+    };
+    db.push(entry);
+  });
+  save();
+};
+
+window._onInboxUpdate=function(items){
+  inboxItems=items;
+  const cnt=items.length;
+  document.getElementById('cnt-inbox').innerText=cnt;
+  const badge=document.getElementById('inbox-badge');
+  if(cnt>0){badge.classList.add('show');badge.innerText=cnt>9?'9+':cnt;}
+  else badge.classList.remove('show');
+};
+
+function openSendModal(){
+  sendSelectedIds.clear();
+  document.getElementById('send-to').value='';
+  document.getElementById('send-err').classList.remove('show');
+  document.getElementById('send-ok').classList.remove('show');
+  document.getElementById('send-submit-btn').disabled=false;
+  document.getElementById('send-submit-btn').innerHTML='<i class="fa-solid fa-paper-plane"></i> Gönder';
+  renderSendFileList();
+  document.getElementById('send-modal').classList.add('show');
+  setTimeout(()=>document.getElementById('send-to').focus(),50);
+}
+function closeSendModal(){document.getElementById('send-modal').classList.remove('show');}
+
+function renderSendFileList(){
+  const active=db.filter(x=>!x.deleted&&!x._uploading);
+  const list=document.getElementById('send-file-list');
+  if(active.length===0){list.innerHTML=`<div class="send-empty-files">Henüz dosya yok.</div>`;return;}
+  list.innerHTML=active.map(f=>{
+    const sel=sendSelectedIds.has(f.id);
+    return`<div class="send-file-item ${sel?'selected':''}" onclick="toggleSendFile('${f.id}')">
+      <i class="fa-solid ${getIcon(f.type)} sfi"></i>
+      <span class="send-file-name" title="${f.name}">${f.name}</span>
+      <span class="send-file-size">${f.size} MB</span>
+      <span class="sfcheck"><i class="fa-solid fa-check"></i></span>
+    </div>`;
+  }).join('');
+}
+
+function toggleSendFile(id){if(sendSelectedIds.has(id))sendSelectedIds.delete(id);else sendSelectedIds.add(id);renderSendFileList();}
+
+async function doSendFiles(){
+  const toEmail=document.getElementById('send-to').value.trim();
+  const errEl=document.getElementById('send-err');const okEl=document.getElementById('send-ok');
+  errEl.classList.remove('show');okEl.classList.remove('show');
+  if(!toEmail){errEl.innerText='Alıcı e-posta adresi gerekli.';errEl.classList.add('show');return;}
+  if(sendSelectedIds.size===0){errEl.innerText='En az bir dosya seçin.';errEl.classList.add('show');return;}
+  const btn=document.getElementById('send-submit-btn');
+  btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Gönderiliyor...';
+  if(window._sendFiles){
+    const result=await window._sendFiles(toEmail,[...sendSelectedIds]);
+    if(result.ok){okEl.innerText=result.msg;okEl.classList.add('show');btn.innerHTML='<i class="fa-solid fa-check"></i> Gönderildi!';sendSelectedIds.clear();setTimeout(()=>closeSendModal(),2000);}
+    else{errEl.innerText=result.msg;errEl.classList.add('show');btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-paper-plane"></i> Gönder';}
+  }
+}
+
+// ── INBOX ──
+function openInboxModal(){renderInboxList();document.getElementById('inbox-modal').classList.add('show');}
+function closeInboxModal(){document.getElementById('inbox-modal').classList.remove('show');}
+function renderInboxList(){
+  const list=document.getElementById('inbox-list');
+  if(inboxItems.length===0){list.innerHTML=`<div class="inbox-empty"><i class="fa-solid fa-inbox" style="font-size:32px;margin-bottom:10px;display:block;color:var(--text3)"></i>Gelen kutunuz boş</div>`;return;}
+  list.innerHTML=inboxItems.map(item=>{
+    const fileNames=item.files.map(f=>f.name).join(', ');
+    const dt=new Date(item.ts);
+    const timeStr=dt.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' · '+dt.toLocaleDateString('tr-TR',{day:'numeric',month:'short'});
+    return`<div class="inbox-item unread" id="inb-${item.id}">
+      <div class="inbox-item-icon"><i class="fa-solid fa-paper-plane"></i></div>
+      <div class="inbox-item-body">
+        <div class="inbox-item-from"><i class="fa-solid fa-user" style="font-size:10px;margin-right:4px;color:#10b981"></i>${item.fromName||item.fromEmail}</div>
+        <div class="inbox-item-files" title="${fileNames}"><i class="fa-solid fa-file" style="font-size:10px;margin-right:4px"></i>${item.files.length} dosya: ${fileNames}</div>
+        <div class="inbox-item-time">${timeStr}</div>
+        <div class="inbox-item-acts">
+          <button class="inbox-accept" onclick="acceptTransfer('${item.id}')"><i class="fa-solid fa-check"></i> Kabul Et & Kaydet</button>
+          <button class="inbox-decline" onclick="declineTransfer('${item.id}')">Reddet</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function acceptTransfer(id){
+  const item=inboxItems.find(x=>x.id===id);if(!item)return;
+  const el=document.getElementById('inb-'+id);if(el)el.style.opacity='0.5';
+  if(window._acceptTransfer)await window._acceptTransfer(id,item.files);
+  renderInboxList();
+  showToast(`${item.files.length} dosya kabul edildi ve dosyalarınıza eklendi.`);
+}
+async function declineTransfer(id){
+  if(window._declineTransfer)await window._declineTransfer(id);
+  inboxItems=inboxItems.filter(x=>x.id!==id);
+  renderInboxList();window._onInboxUpdate(inboxItems);
+}
+
+function showToast(msg){
+  document.getElementById('undo-msg').innerText=msg;
+  const toast=document.getElementById('undo-toast');
+  toast.classList.add('show');
+  const prog=document.getElementById('undo-progress');
+  prog.style.transition='none';prog.style.width='100%';
+  setTimeout(()=>{prog.style.transition='width 3s linear';prog.style.width='0%';},30);
+  setTimeout(()=>toast.classList.remove('show'),3000);
+}
+
+// ═══════════════════════════════════════
+//  DİL DESTEĞİ (TR / EN)
+// ═══════════════════════════════════════
+const LANG = {
+  tr: {
+    allFiles:'Tüm Dosyalar', photos:'Fotoğraflar', favorites:'Favoriler',
+    pinned:'Sabitlenmiş', trash:'Çöp Kutusu', inbox:'Gelen Kutusu',
+    upload:'Dosya Yükle', send:'Gönder', newFolder:'Yeni Klasör',
+    search:'Dosyalarda ara...', recent:'Son Açılanlar',
+    advFilter:'Gelişmiş Filtre', fileType:'Dosya Türü', dateRange:'Tarih Aralığı',
+    sizeRange:'Boyut Aralığı (MB)', applyFilter:'Filtreyi Uygula', resetFilter:'Sıfırla',
+    copyLink:'Linki Kopyala', publicLink:'Herkese Açık Link',
+    editImage:'Resmi Düzenle', zipDownload:'ZIP İndir',
+    copied:'Kopyalandı!', uploadedCloud:'buluta yüklendi ☁️',
+    cancel:'İptal', save:'Kaydet', close:'Kapat',
+    sortNewest:'En Yeni', sortOldest:'En Eski',
+  },
+  en: {
+    allFiles:'All Files', photos:'Photos', favorites:'Favorites',
+    pinned:'Pinned', trash:'Trash', inbox:'Inbox',
+    upload:'Upload File', send:'Send', newFolder:'New Folder',
+    search:'Search files...', recent:'Recently Opened',
+    advFilter:'Advanced Filter', fileType:'File Type', dateRange:'Date Range',
+    sizeRange:'Size Range (MB)', applyFilter:'Apply Filter', resetFilter:'Reset',
+    copyLink:'Copy Link', publicLink:'Public Link',
+    editImage:'Edit Image', zipDownload:'ZIP Download',
+    copied:'Copied!', uploadedCloud:'uploaded to cloud ☁️',
+    cancel:'Cancel', save:'Save', close:'Close',
+    sortNewest:'Newest', sortOldest:'Oldest',
+  }
+};
+let currentLang = localStorage.getItem('drive_lang') || 'tr';
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('drive_lang', lang);
+  document.getElementById('lang-tr').classList.toggle('active', lang==='tr');
+  document.getElementById('lang-en').classList.toggle('active', lang==='en');
+  applyLang();
+}
+
+function applyLang() {
+  const L = LANG[currentLang];
+  const set = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+  const setph = (id, val) => { const el = document.getElementById(id); if(el) el.placeholder = val; };
+  set('btn-all', ''); document.getElementById('btn-all').innerHTML = `<i class="fa-solid fa-layer-group ico"></i>${L.allFiles}<span class="bdg" id="cnt-all">0</span>`;
+  set('btn-image', ''); document.getElementById('btn-image').innerHTML = `<i class="fa-solid fa-image ico"></i>${L.photos}<span class="bdg" id="cnt-image">0</span>`;
+  set('btn-favorite', ''); document.getElementById('btn-favorite').innerHTML = `<i class="fa-solid fa-star ico"></i>${L.favorites}<span class="bdg" id="cnt-fav">0</span>`;
+  set('lbl-recent', L.recent);
+  set('lbl-adv-filter', L.advFilter);
+  set('lbl-af-type', L.fileType);
+  set('lbl-af-date', L.dateRange);
+  set('lbl-af-size', L.sizeRange);
+  set('lbl-af-apply', L.applyFilter);
+  set('lbl-af-reset', L.resetFilter);
+  set('lbl-copy-link', L.copyLink);
+  set('lbl-publink-title', L.publicLink);
+  set('lbl-cancel', L.cancel);
+  set('lbl-save', L.save);
+  const uploadBtn = document.getElementById('upload-btn-main');
+  if(uploadBtn && !uploadBtn.disabled) uploadBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> ${L.upload}`;
+  // mobil nav
+  const mobUpload = document.querySelector('.mob-btn.upload-mob');
+  if(mobUpload) mobUpload.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i>`;
+  renderSidebar();
+}
+
+// ═══════════════════════════════════════
+//  SON AÇILANLAR
+// ═══════════════════════════════════════
+let recentlyOpened = JSON.parse(localStorage.getItem('drive_recent') || '[]');
+
+function trackRecent(fileId) {
+  recentlyOpened = recentlyOpened.filter(id => id !== fileId);
+  recentlyOpened.unshift(fileId);
+  if(recentlyOpened.length > 10) recentlyOpened = recentlyOpened.slice(0, 10);
+  localStorage.setItem('drive_recent', JSON.stringify(recentlyOpened));
+  renderRecent();
+}
+
+function renderRecent() {
+  const section = document.getElementById('recent-section');
+  const scroll = document.getElementById('recent-scroll');
+  const active = db.filter(x => !x.deleted);
+  const recFiles = recentlyOpened.map(id => active.find(f => f.id === id)).filter(Boolean).slice(0, 8);
+  if(recFiles.length === 0 || currentFilter !== 'all') { section.style.display='none'; return; }
+  section.style.display = 'block';
+  scroll.innerHTML = recFiles.map(f => `
+    <div class="recent-chip" onclick="openPreview('${f.id}')">
+      <i class="fa-solid ${getIcon(f.type)}" style="color:${getIconColor(f.type)}"></i>
+      <span>${f.name}</span>
+    </div>`).join('');
+}
+
+function getIconColor(type) {
+  if(type.startsWith('image/')) return '#06b6d4';
+  if(type.includes('pdf')) return '#ef4444';
+  if(type.includes('video')) return '#059669';
+  if(type.includes('audio')) return '#f59e0b';
+  return '#4f6ef7';
+}
+
+// ═══════════════════════════════════════
+//  GELİŞMİŞ FİLTRE
+// ═══════════════════════════════════════
+let advFilter = { types: ['all'], dateFrom: '', dateTo: '', sizeMin: '', sizeMax: '', active: false };
+
+function toggleAdvFilter() {
+  document.getElementById('adv-filter-panel').classList.toggle('open');
+}
+function closeAdvFilter() {
+  document.getElementById('adv-filter-panel').classList.remove('open');
+}
+
+function afToggleType(type) {
+  const chips = document.querySelectorAll('#af-type-chips .af-chip');
+  if(type === 'all') {
+    advFilter.types = ['all'];
+    chips.forEach(c => c.classList.toggle('active', c.dataset.type === 'all'));
+  } else {
+    advFilter.types = advFilter.types.filter(t => t !== 'all');
+    const idx = advFilter.types.indexOf(type);
+    if(idx >= 0) advFilter.types.splice(idx, 1); else advFilter.types.push(type);
+    if(advFilter.types.length === 0) advFilter.types = ['all'];
+    chips.forEach(c => {
+      if(c.dataset.type === 'all') c.classList.toggle('active', advFilter.types.includes('all'));
+      else c.classList.toggle('active', advFilter.types.includes(c.dataset.type));
+    });
+  }
+}
+
+function applyAdvFilter() {
+  advFilter.dateFrom = document.getElementById('af-date-from').value;
+  advFilter.dateTo   = document.getElementById('af-date-to').value;
+  advFilter.sizeMin  = document.getElementById('af-size-min').value;
+  advFilter.sizeMax  = document.getElementById('af-size-max').value;
+  advFilter.active   = !advFilter.types.includes('all') || advFilter.dateFrom || advFilter.dateTo || advFilter.sizeMin || advFilter.sizeMax;
+  document.getElementById('filter-active-badge').style.display = advFilter.active ? 'block' : 'none';
+  closeAdvFilter();
+  render();
+}
+
+function resetAdvFilter() {
+  advFilter = { types: ['all'], dateFrom: '', dateTo: '', sizeMin: '', sizeMax: '', active: false };
+  document.getElementById('af-date-from').value = '';
+  document.getElementById('af-date-to').value = '';
+  document.getElementById('af-size-min').value = '';
+  document.getElementById('af-size-max').value = '';
+  document.querySelectorAll('#af-type-chips .af-chip').forEach(c => c.classList.toggle('active', c.dataset.type === 'all'));
+  document.getElementById('filter-active-badge').style.display = 'none';
+  render();
+}
+
+function applyAdvFilterToList(list) {
+  if(!advFilter.active) return list;
+  return list.filter(f => {
+    // Tür filtresi
+    if(!advFilter.types.includes('all')) {
+      const ftype = f.type.startsWith('image/') ? 'image' : f.type.includes('pdf') ? 'pdf' : f.type.includes('video') ? 'video' : f.type.includes('audio') ? 'audio' : 'doc';
+      if(!advFilter.types.includes(ftype)) return false;
+    }
+    // Tarih filtresi
+    if(advFilter.dateFrom) { const from = new Date(advFilter.dateFrom).getTime(); if(f.dateTs < from) return false; }
+    if(advFilter.dateTo)   { const to   = new Date(advFilter.dateTo).getTime() + 86400000; if(f.dateTs > to) return false; }
+    // Boyut filtresi
+    const sizeMB = parseFloat(f.size);
+    if(advFilter.sizeMin && sizeMB < parseFloat(advFilter.sizeMin)) return false;
+    if(advFilter.sizeMax && sizeMB > parseFloat(advFilter.sizeMax)) return false;
+    return true;
+  });
+}
+
+// ═══════════════════════════════════════
+//  ZIP İNDİRME
+// ═══════════════════════════════════════
+async function bulkZipDownload() {
+  if(selectedIds.size === 0) return;
+  const files = db.filter(f => selectedIds.has(f.id) && !f.deleted);
+  if(files.length === 0) return;
+
+  const zprog = document.getElementById('zip-progress');
+  const zbar  = document.getElementById('zip-bar');
+  const zmsg  = document.getElementById('zip-msg');
+  zprog.classList.add('show');
+  zmsg.textContent = `ZIP hazırlanıyor... (0/${files.length})`;
+
+  try {
+    const zip = new JSZip();
+    for(let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const url = f.downloadURL || f.data;
+      if(!url) continue;
+      zmsg.textContent = `İndiriliyor... (${i+1}/${files.length}) ${f.name}`;
+      zbar.style.width = ((i / files.length) * 80) + '%';
+      const resp = await fetch(url);
+      const blob = await resp.blob();
+      zip.file(f.name, blob);
+    }
+    zmsg.textContent = 'ZIP oluşturuluyor...';
+    zbar.style.width = '90%';
+    const content = await zip.generateAsync({ type: 'blob' }, meta => {
+      zbar.style.width = (90 + meta.percent * 0.1) + '%';
+    });
+    zbar.style.width = '100%';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = `LocalDatabase_${Date.now()}.zip`;
+    a.click();
+    setTimeout(() => { zprog.classList.remove('show'); zbar.style.width='0%'; }, 1500);
+    showToast(`${files.length} dosya ZIP olarak indirildi`);
+    clearSelection();
+  } catch(e) {
+    zprog.classList.remove('show');
+    showToast('ZIP oluşturma hatası: ' + e.message);
+  }
+}
+
+// ═══════════════════════════════════════
+//  LİNK KOPYALAMA
+// ═══════════════════════════════════════
+function copyFileLink(fileId) {
+  const f = db.find(x => x.id === fileId);
+  if(!f || !f.downloadURL) { showToast('Bu dosya için link yok'); return; }
+  navigator.clipboard.writeText(f.downloadURL).then(() => {
+    showToast(`📋 ${LANG[currentLang].copied}`);
+  });
+}
+
+// ═══════════════════════════════════════
+//  PUBLIC LİNK
+// ═══════════════════════════════════════
+let pubLinkFileId = null;
+function openPubLink(fileId) {
+  const f = db.find(x => x.id === fileId);
+  if(!f || !f.downloadURL) { showToast('Bu dosya için link yok'); return; }
+  pubLinkFileId = fileId;
+  document.getElementById('publink-pwd-toggle').checked = false;
+  document.getElementById('publink-pwd-row').style.display = 'none';
+  document.getElementById('publink-pwd-inp').value = '';
+  updatePubLinkUrl(f.downloadURL);
+  document.getElementById('publink-modal').classList.add('show');
+}
+function closePubLink() { document.getElementById('publink-modal').classList.remove('show'); }
+function togglePubPwd() {
+  const show = document.getElementById('publink-pwd-toggle').checked;
+  document.getElementById('publink-pwd-row').style.display = show ? 'flex' : 'none';
+  if(!show) {
+    const f = db.find(x => x.id === pubLinkFileId);
+    if(f) updatePubLinkUrl(f.downloadURL);
+  }
+}
+function updatePubLinkUrl(baseUrl) {
+  const pwd = document.getElementById('publink-pwd-inp').value.trim();
+  // Şifre varsa URL'e hash olarak ekle (client-side basit koruma)
+  const url = pwd ? `${baseUrl}#pwd=${btoa(pwd)}` : baseUrl;
+  document.getElementById('publink-url-text').value = url;
+}
+function copyPubLink() {
+  const url = document.getElementById('publink-url-text').value;
+  navigator.clipboard.writeText(url).then(() => {
+    showToast(`🔗 ${LANG[currentLang].copied}`);
+    closePubLink();
+  });
+}
+
+// ═══════════════════════════════════════
+//  RESİM DÜZENLEYİCİ
+// ═══════════════════════════════════════
+let editorCropper = null;
+let editorFileId  = null;
+
+function openEditor(fileId) {
+  const f = db.find(x => x.id === fileId);
+  if(!f || !f.type.startsWith('image/')) { showToast('Sadece görseller düzenlenebilir'); return; }
+  editorFileId = fileId;
+  const img = document.getElementById('editor-img');
+  img.src = f.downloadURL || f.data;
+  img.style.filter = 'none';
+  document.getElementById('sl-brightness').value = 100;
+  document.getElementById('sl-contrast').value   = 100;
+  document.getElementById('sl-saturate').value   = 100;
+  document.getElementById('sl-blur').value       = 0;
+  document.getElementById('btn-crop-toggle').classList.remove('active');
+  document.getElementById('btn-crop-apply').style.display = 'none';
+  if(editorCropper) { editorCropper.destroy(); editorCropper = null; }
+  document.getElementById('editor-modal').classList.add('show');
+}
+function closeEditor() {
+  if(editorCropper) { editorCropper.destroy(); editorCropper = null; }
+  document.getElementById('editor-modal').classList.remove('show');
+}
+function applyFilters() {
+  const img = document.getElementById('editor-img');
+  const b = document.getElementById('sl-brightness').value;
+  const c = document.getElementById('sl-contrast').value;
+  const s = document.getElementById('sl-saturate').value;
+  const bl = document.getElementById('sl-blur').value;
+  img.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) blur(${bl}px)`;
+}
+function edRotate(deg) {
+  if(editorCropper) editorCropper.rotate(deg);
+  else {
+    const img = document.getElementById('editor-img');
+    const cur = parseInt(img.dataset.rotation || 0) + deg;
+    img.dataset.rotation = cur;
+    img.style.transform = `rotate(${cur}deg)`;
+  }
+}
+function edFlip(dir) {
+  if(editorCropper) {
+    if(dir==='h') editorCropper.scaleX(editorCropper.getData().scaleX * -1 || -1);
+    else          editorCropper.scaleY(editorCropper.getData().scaleY * -1 || -1);
+  }
+}
+function edToggleCrop() {
+  const btn = document.getElementById('btn-crop-toggle');
+  const applyBtn = document.getElementById('btn-crop-apply');
+  if(editorCropper) {
+    editorCropper.destroy(); editorCropper = null;
+    btn.classList.remove('active');
+    applyBtn.style.display = 'none';
+  } else {
+    editorCropper = new Cropper(document.getElementById('editor-img'), { viewMode: 1, autoCropArea: 0.8 });
+    btn.classList.add('active');
+    applyBtn.style.display = 'flex';
+  }
+}
+function edApplyCrop() {
+  if(!editorCropper) return;
+  const canvas = editorCropper.getCroppedCanvas();
+  const img = document.getElementById('editor-img');
+  img.src = canvas.toDataURL();
+  editorCropper.destroy(); editorCropper = null;
+  document.getElementById('btn-crop-toggle').classList.remove('active');
+  document.getElementById('btn-crop-apply').style.display = 'none';
+}
+function edReset() {
+  const f = db.find(x => x.id === editorFileId);
+  if(!f) return;
+  if(editorCropper) { editorCropper.destroy(); editorCropper = null; }
+  const img = document.getElementById('editor-img');
+  img.src = f.downloadURL || f.data;
+  img.style.filter = 'none'; img.style.transform = '';
+  img.dataset.rotation = 0;
+  document.getElementById('sl-brightness').value = 100;
+  document.getElementById('sl-contrast').value   = 100;
+  document.getElementById('sl-saturate').value   = 100;
+  document.getElementById('sl-blur').value       = 0;
+}
+function edSaveAndDownload() {
+  const img = document.getElementById('editor-img');
+  const f   = db.find(x => x.id === editorFileId);
+  const canvas = document.createElement('canvas');
+  const tmpImg = new Image();
+  tmpImg.crossOrigin = 'anonymous';
+  tmpImg.onload = () => {
+    canvas.width  = tmpImg.naturalWidth;
+    canvas.height = tmpImg.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.filter = img.style.filter || 'none';
+    const rot = parseInt(img.dataset.rotation || 0);
+    ctx.translate(canvas.width/2, canvas.height/2);
+    ctx.rotate(rot * Math.PI / 180);
+    ctx.drawImage(tmpImg, -canvas.width/2, -canvas.height/2);
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/jpeg', 0.92);
+    a.download = (f?.name || 'edited') + '.jpg';
+    a.click();
+    showToast('Düzenlenmiş resim indirildi');
+    closeEditor();
+  };
+  tmpImg.src = img.src;
+}
+
+// ═══════════════════════════════════════
+//  CONTEXT MENU YENİ BUTONLAR
+// ═══════════════════════════════════════
+// ctx menu butonlarını bağla (mevcut openCtx sonrasında çalışır)
+document.addEventListener('DOMContentLoaded', () => {
+  const ctxCopyLink = document.getElementById('ctx-copy-link');
+  const ctxPubLink  = document.getElementById('ctx-publink');
+  const ctxEditImg  = document.getElementById('ctx-edit-img');
+  if(ctxCopyLink) ctxCopyLink.onclick = () => { copyFileLink(ctxTargetId); closeCtx(); };
+  if(ctxPubLink)  ctxPubLink.onclick  = () => { openPubLink(ctxTargetId);  closeCtx(); };
+  if(ctxEditImg)  ctxEditImg.onclick  = () => { openEditor(ctxTargetId);   closeCtx(); };
+});
+
+// ═══════════════════════════════════════
+//  RENDER OVERRIDE — recent + adv filter
+// ═══════════════════════════════════════
+const _origRenderFiles = renderFiles;
+renderFiles = function() {
+  _origRenderFiles();
+  renderRecent();
+  // Gelişmiş filtre badge'ını koru
+  document.getElementById('filter-active-badge').style.display = advFilter.active ? 'block' : 'none';
+};
+
+// renderFiles'a gelişmiş filtre eklentisi
+const _origRender = render;
+render = function() {
+  _origRender();
+  // Recent ve context menu düzeltmeleri
+};
+
+// openPreview override — recent track
+const _origOpenPreview = window.openPreview || openPreview;
+const _trackingOpenPreview = function(fileId) {
+  trackRecent(fileId);
+  _origOpenPreview(fileId);
+};
+if(typeof openPreview !== 'undefined') openPreview = _trackingOpenPreview;
+
+// Dil uygula başlangıçta
+setTimeout(() => {
+  setLang(currentLang);
+  renderRecent();
+}, 200);
+</script>
+
+function isMobile(){ return window.innerWidth <= 768; }
+
+// Sidebar aç/kapat
+function openSidebar(){
+  document.querySelector('aside').classList.add('open');
+  document.getElementById('sidebar-overlay').classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function closeSidebar(){
+  document.querySelector('aside').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('show');
+  document.body.style.overflow='';
+}
+
+// Mobil arama
+function openMobileSearch(){
+  document.getElementById('mobile-search-bar').classList.add('show');
+  setTimeout(()=>document.getElementById('mob-search-inp').focus(),100);
+}
+function closeMobileSearch(){
+  document.getElementById('mobile-search-bar').classList.remove('show');
+  document.getElementById('mob-search-inp').value='';
+  handleSearch('');
+}
+
+// Alt nav aktif durumu
+function mobilNav(filter){
+  // Sidebar açıksa kapat
+  if(isMobile()) closeSidebar();
+  setFilter(filter);
+  // Aktif buton güncelle
+  ['all','image','fav'].forEach(k=>{
+    const b=document.getElementById('mob-btn-'+k);
+    if(b) b.classList.toggle('active', (k==='fav'?'favorite':k)===filter||(k==='all'&&filter==='all'));
+  });
+  document.getElementById('mob-btn-all').classList.toggle('active', filter==='all');
+  document.getElementById('mob-btn-image').classList.toggle('active', filter==='image');
+  document.getElementById('mob-btn-fav').classList.toggle('active', filter==='favorite');
+}
+
+// Pencere boyutu değişince mobil butonları göster/gizle
+function handleResize(){
+  const mob = isMobile();
+  const searchMobBtn = document.getElementById('btn-search-mob');
+  if(searchMobBtn) searchMobBtn.style.display = mob ? 'flex' : 'none';
+  if(!mob){
+    closeSidebar();
+    document.getElementById('mobile-search-bar').classList.remove('show');
+  }
+}
+
+// Sidebar'daki filtre butonlarına tıklanınca mobilde sidebar'ı kapat
+// (setFilter zaten global — sidebar kapatmayı doğrudan sb-btn onclick'e ekliyoruz)
+document.querySelectorAll('.sb-btn').forEach(btn => {
+  btn.addEventListener('click', () => { if(isMobile()) closeSidebar(); });
+});
+
+// Touch swipe ile galeri geçişi
+let touchStartX=0, touchStartY=0;
+document.getElementById('gallery-modal').addEventListener('touchstart', e=>{
+  touchStartX = e.changedTouches[0].clientX;
+  touchStartY = e.changedTouches[0].clientY;
+},{passive:true});
+document.getElementById('gallery-modal').addEventListener('touchend', e=>{
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+  if(Math.abs(dx) > 50 && dy < 60){
+    if(dx < 0) galStep(1);
+    else galStep(-1);
+  }
+},{passive:true});
+
+// Detail panel'i kapatmak için aşağı swipe
+let dpTouchY=0;
+document.getElementById('detail-panel').addEventListener('touchstart',e=>{dpTouchY=e.changedTouches[0].clientY;},{passive:true});
+document.getElementById('detail-panel').addEventListener('touchend',e=>{
+  if(!isMobile()) return;
+  const dy=e.changedTouches[0].clientY - dpTouchY;
+  if(dy > 80) closeDetail();
+},{passive:true});
+
+// Başlangıçta ve resize'da çalıştır
+window.addEventListener('resize', handleResize);
+handleResize();
+</script>
+</body>
+</html>
